@@ -12,6 +12,7 @@ export interface StockPM {
   play(options: Record<string, unknown>): Promise<unknown> | unknown;
   getCurrentPlayer(): StockPlayer | null | undefined;
   isPlayingLocally(mediaTypes?: string[]): boolean;
+  stop?(player?: unknown): unknown;
 }
 export interface StockPlayOptions {
   ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string; shuffle?: boolean;
@@ -82,4 +83,14 @@ export function showRemote(): void {
   const page = (window as unknown as { Emby?: { Page?: { showNowPlaying?(): unknown } } }).Emby?.Page;
   if (page?.showNowPlaying) void page.showNowPlaying();
   else location.hash = '#/queue';
+}
+
+/** A video is playing in this browser (not on a cast target). */
+export function isPlayingLocalVideo(): boolean {
+  try { return !!findPlaybackManager()?.isPlayingLocally(['Video']); } catch { return false; }
+}
+
+/** Stop the current playback (used to cancel a start the user walked away from). */
+export function stopStock(): void {
+  try { void findPlaybackManager()?.stop?.(); } catch { /* nothing to stop */ }
 }

@@ -2,7 +2,7 @@ import './player.css';
 import { api, jfApiClient } from '../api/client';
 import { invalidate } from '../api/cache';
 import { play } from '../api/actions';
-import { isCasting } from '../api/stockPlayback';
+import { isCasting, isPlayingLocalVideo, stopStock } from '../api/stockPlayback';
 import { getEpisodes, getItem, type JfDetail } from '../api/item';
 import { fmtRuntime, h, icon } from '../ui/dom';
 import { ROUTES, SELECTORS } from '../router/selectors';
@@ -264,13 +264,36 @@ export const PLAYER_TAKEOVER: Takeover = {
 /** How long the loading screen waits for #/video before it gives up (a lost play command, a remote player). */
 export const PLAY_START_TIMEOUT_MS = 20_000;
 
+/** After a cancelled start, how long to keep watching for the stream that jellyfin-web still opens. */
+export const CANCEL_WATCH_MS = 60_000;
+
 /** K1 starts the moment Tide asks to play (the route change can take seconds). */
 export function initPlayLoading(cfg: ClientConfig): () => void {
   if (cfg.enablePlayer === false) return () => {};
   if (!loading.el.isConnected) document.body.append(loading.el);
   let safety: ReturnType<typeof setTimeout> | undefined;
+  let cancelWatch: ReturnType<typeof setTimeout> | undefined;
+  const endCancel = () => { if (cancelWatch) clearTimeout(cancelWatch); cancelWatch = undefined; };
+  /**
+   * The user left the page while a play was starting (back button, a link). jellyfin-web does not cancel a start: the
+   * stream would open seconds later and pull them into #/video, behind a loading screen that never left. Drop the
+   * screen now and stop that playback as soon as it begins.
+   */
+  const cancelStart = () => {
+    loading.hide();
+    if (safety) clearTimeout(safety);
+    endCancel();
+    const until = Date.now() + CANCEL_WATCH_MS;
+    const watch = () => {
+      cancelWatch = undefined;
+      if (isPlayingLocalVideo()) { stopStock(); return; }
+      if (Date.now() < until) cancelWatch = setTimeout(watch, 250);
+    };
+    cancelWatch = setTimeout(watch, 250);
+  };
   const onPlay = (e: Event) => {
     const id = (e as CustomEvent<{ id: string }>).detail?.id;
+    endCancel();
     // Casting plays on the TV: there is no local player to wait for, and the screen would cover the stock remote.
     if (!id || isCasting()) return;
     loading.show(id);
@@ -279,7 +302,9 @@ export function initPlayLoading(cfg: ClientConfig): () => void {
     // Once #/video is open the player takes over the loading screen; until then, give up after 20 s.
     safety = setTimeout(() => { if (!ROUTES.isPlayer()) loading.hide(); }, PLAY_START_TIMEOUT_MS);
   };
-  const onRoute = () => { if (!ROUTES.isPlayer() && loading.isOn() && !document.querySelector('.videoPlayerContainer video')) setTimeout(() => { if (!ROUTES.isPlayer()) loading.hide(); }, 15_000); };
+  // Any route change before #/video while K1 is up means the user went elsewhere. Once #/video is open the player owns
+  // the screen (and hides it on unmount).
+  const onRoute = () => { if (!ROUTES.isPlayer() && loading.isOn() && !document.querySelector('.tide-player')) cancelStart(); };
   // Plays started from stock buttons (detail page Play/Resume, card play overlays) never call Tide's play():
   // start K1 on those clicks too, so the seconds before #/video appears are covered.
   const STOCK_PLAY = '.btnPlay, .btnResume, button[data-action="play"], button[data-action="resume"], .cardOverlayFab-primary, .playButton';
@@ -292,5 +317,5 @@ export function initPlayLoading(cfg: ClientConfig): () => void {
   window.addEventListener('tide:play', onPlay);
   window.addEventListener('hashchange', onRoute);
   document.addEventListener('click', onClick, true);
-  return () => { window.removeEventListener('tide:play', onPlay); window.removeEventListener('hashchange', onRoute); document.removeEventListener('click', onClick, true); if (safety) clearTimeout(safety); };
+  return () => { window.removeEventListener('tide:play', onPlay); window.removeEventListener('hashchange', onRoute); document.removeEventListener('click', onClick, true); if (safety) clearTimeout(safety); endCancel(); };
 }
