@@ -2,6 +2,8 @@ import './player.css';
 import { api, jfApiClient } from '../api/client';
 import { invalidate } from '../api/cache';
 import { play } from '../api/actions';
+import { currentLocalVideo, isCasting, stopStock } from '../api/stockPlayback';
+import { onLocationChange } from '../router/location';
 import { getEpisodes, getItem, type JfDetail } from '../api/item';
 import { fmtRuntime, h, icon } from '../ui/dom';
 import { ROUTES, SELECTORS } from '../router/selectors';
@@ -260,20 +262,64 @@ export const PLAYER_TAKEOVER: Takeover = {
   },
 };
 
+/** How long the loading screen waits for #/video before it gives up (a lost play command, a remote player). */
+export const PLAY_START_TIMEOUT_MS = 20_000;
+
+/** After a cancelled start, how long to keep watching for the stream that jellyfin-web still opens. */
+export const CANCEL_WATCH_MS = 60_000;
+
 /** K1 starts the moment Tide asks to play (the route change can take seconds). */
 export function initPlayLoading(cfg: ClientConfig): () => void {
   if (cfg.enablePlayer === false) return () => {};
   if (!loading.el.isConnected) document.body.append(loading.el);
   let safety: ReturnType<typeof setTimeout> | undefined;
+  let cancelWatch: ReturnType<typeof setTimeout> | undefined;
+  /** The item of the play K1 is showing (a series / season id when a stock card started it). */
+  let pending: string | null = null;
+  const endCancel = () => { if (cancelWatch) clearTimeout(cancelWatch); cancelWatch = undefined; };
+  const hide = () => { loading.hide(); if (safety) clearTimeout(safety); };
+  /**
+   * The user left the page while a play was starting (back button, a link). jellyfin-web does not cancel a start: the
+   * stream would open seconds later and pull them into #/video, behind a loading screen that never left. Drop the
+   * screen now and stop that playback whenever it shows up in the next minute. A start still in flight names no item
+   * (that counts as this one); a known item must be this one (or an episode of that series / season), so anything else
+   * keeps playing. Keep checking after a stop: the manager can finish the start afterwards.
+   */
+  const cancelStart = (id: string) => {
+    hide();
+    endCancel();
+    const until = Date.now() + CANCEL_WATCH_MS;
+    const watch = () => {
+      cancelWatch = undefined;
+      const it = currentLocalVideo();
+      if (it && (!it.Id || [it.Id, it.SeriesId, it.SeasonId, it.ParentId].includes(id))) {
+        stopStock();
+        if (ROUTES.isPlayer()) history.back();
+      }
+      if (Date.now() < until) cancelWatch = setTimeout(watch, 250);
+    };
+    cancelWatch = setTimeout(watch, 250);
+  };
   const onPlay = (e: Event) => {
     const id = (e as CustomEvent<{ id: string }>).detail?.id;
-    if (!id) return;
+    endCancel();
+    // Casting plays on the TV: there is no local player to wait for, and the screen would cover the stock remote.
+    if (!id || isCasting()) return;
+    pending = id;
     loading.show(id);
     loading.update(0, loadingPercent(0, null, null), loadingSteps(null, null));
     if (safety) clearTimeout(safety);
-    safety = setTimeout(() => loading.hide(), 90_000);
+    // Once Tide's player is mounted on #/video it owns the screen; until then, give up after 20 s.
+    safety = setTimeout(() => { if (!ROUTES.isPlayer() || !document.querySelector('.tide-player-anchor')) loading.hide(); }, PLAY_START_TIMEOUT_MS);
   };
-  const onRoute = () => { if (!ROUTES.isPlayer() && loading.isOn() && !document.querySelector('.videoPlayerContainer video')) setTimeout(() => { if (!ROUTES.isPlayer()) loading.hide(); }, 15_000); };
+  // Any route change before #/video while K1 is up means the user went elsewhere. Once #/video is open the player owns
+  // the screen (and hides it on unmount). 12.4's router navigates with pushState, which fires no hashchange.
+  const onRoute = () => {
+    if (ROUTES.isPlayer() || !loading.isOn() || document.querySelector('.tide-player')) return;
+    // The play went to a cast target (the stock remote page opens): nothing local to cancel.
+    if (isCasting() || !pending) { hide(); return; }
+    cancelStart(pending);
+  };
   // Plays started from stock buttons (detail page Play/Resume, card play overlays) never call Tide's play():
   // start K1 on those clicks too, so the seconds before #/video appears are covered.
   const STOCK_PLAY = '.btnPlay, .btnResume, button[data-action="play"], button[data-action="resume"], .cardOverlayFab-primary, .playButton';
@@ -284,7 +330,7 @@ export function initPlayLoading(cfg: ClientConfig): () => void {
     if (id) window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
   };
   window.addEventListener('tide:play', onPlay);
-  window.addEventListener('hashchange', onRoute);
+  const offRoute = onLocationChange(onRoute);
   document.addEventListener('click', onClick, true);
-  return () => { window.removeEventListener('tide:play', onPlay); window.removeEventListener('hashchange', onRoute); document.removeEventListener('click', onClick, true); if (safety) clearTimeout(safety); };
+  return () => { window.removeEventListener('tide:play', onPlay); offRoute(); document.removeEventListener('click', onClick, true); if (safety) clearTimeout(safety); endCancel(); };
 }

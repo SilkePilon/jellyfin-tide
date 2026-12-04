@@ -19,11 +19,11 @@ function route(userData: unknown, sessions: unknown = [{ Id: 'sess1', DeviceId: 
   });
 }
 
-test('play sends PlayNow to this browser\'s own session, resuming from UserData', async () => {
+test('without the stock manager, play sends PlayNow to this browser\'s own session, resuming from UserData', async () => {
   const spy = route({ PlaybackPositionTicks: 12345, Played: false });
   await play('item1');
   const calls = spy.mock.calls.map(([u, i]) => [String(u), (i as RequestInit | undefined)?.method]);
-  expect(calls[0]![0]).toBe('http://jf/Sessions?deviceId=dev1');
+  expect(calls.some(([u]) => u === 'http://jf/Sessions?deviceId=dev1')).toBe(true);
   const post = calls.find(([u]) => u!.includes('/Playing'))!;
   expect(post[0]).toBe('http://jf/Sessions/sess1/Playing?playCommand=PlayNow&itemIds=item1&startPositionTicks=12345');
   expect(post[1]).toBe('POST');

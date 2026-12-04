@@ -1,6 +1,7 @@
 import { api, getSession, jfApiClient } from './client';
 import { ROUTES } from '../router/selectors';
 import { invalidate } from './cache';
+import { isCasting, playStock, showRemote } from './stockPlayback';
 
 export function openDetails(id: string): void {
   location.hash = ROUTES.details(id).replace(/^#/, '');
@@ -23,26 +24,55 @@ async function resumeTicks(id: string): Promise<number> {
   }
 }
 
+export interface PlayOptions { subtitleStreamIndex?: number; audioStreamIndex?: number }
+
+/** The old path: a PlayNow command to this browser's own session, delivered back over its websocket. */
+async function playViaServer(id: string, ticks: number, opts: PlayOptions): Promise<void> {
+  const sessionId = await ownSessionId();
+  if (!sessionId) throw new Error('own session not found');
+  await api(`/Sessions/${sessionId}/Playing`, {
+    method: 'POST',
+    query: {
+      playCommand: 'PlayNow', itemIds: id, startPositionTicks: ticks > 0 ? ticks : undefined,
+      subtitleStreamIndex: opts.subtitleStreamIndex, audioStreamIndex: opts.audioStreamIndex,
+    },
+  });
+}
+
 /**
- * Start playback in this browser. 12.4's web client has no global playbackManager, so Tide sends its own session a
- * PlayNow command (the same path as remote control); jellyfin-web receives it over its websocket and opens the
- * stock player. Resumable items start at their saved position. Falls back to the details page on any failure.
+ * Start playback on the current player: this browser, or the cast target the user picked. Resumable items start at
+ * their saved position. Plays through jellyfin-web's own playbackManager (api/stockPlayback.ts); when it can't be
+ * found, falls back to a server PlayNow to this browser's own session. While casting there is no Tide loading
+ * screen: the stock remote page opens instead. Falls back to the details page when nothing works.
  */
-export async function play(id: string, startPositionTicks?: number): Promise<void> {
+export async function play(id: string, startPositionTicks?: number, opts: PlayOptions = {}): Promise<void> {
   invalidate();
+  if (!isCasting()) window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
   try {
-    window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
-    const sessionId = await ownSessionId();
-    if (!sessionId) throw new Error('own session not found');
     const ticks = startPositionTicks ?? (await resumeTicks(id));
-    await api(`/Sessions/${sessionId}/Playing`, {
-      method: 'POST',
-      query: { playCommand: 'PlayNow', itemIds: id, startPositionTicks: ticks > 0 ? ticks : undefined },
-    });
+    let started = false;
+    try {
+      started = await playStock({
+        ids: [id], startPositionTicks: ticks > 0 ? ticks : undefined,
+        subtitleStreamIndex: opts.subtitleStreamIndex, audioStreamIndex: opts.audioStreamIndex,
+      });
+    } catch (e) {
+      console.warn('[Tide] stock play failed, asking the server instead', e);
+    }
+    if (!started) await playViaServer(id, ticks, opts);
+    showRemoteIfCasting();
   } catch (e) {
     console.warn('[Tide] play failed, opening details', e);
     openDetails(id);
   }
+}
+
+/**
+ * Asked again after the play started: the player can have turned remote in the meantime. The remote page's route
+ * change also takes down a loading screen that went up while the player was still local.
+ */
+function showRemoteIfCasting(): void {
+  if (isCasting()) showRemote();
 }
 
 export async function setWatched(id: string, on: boolean): Promise<void> {
@@ -56,13 +86,19 @@ export async function setFavourite(id: string, on: boolean): Promise<void> {
   const s = getSession();
   await api(`/UserFavoriteItems/${id}`, { method: on ? 'POST' : 'DELETE', query: { userId: s?.userId } });
 }
-/** Shuffle-play a series / collection in this browser (same PlayNow path as play()). */
+/** Shuffle-play a series / collection on the current player (same paths as play()). */
 export async function playShuffle(id: string): Promise<void> {
   invalidate();
+  try {
+    if (await playStock({ ids: [id], shuffle: true })) { showRemoteIfCasting(); return; }
+  } catch (e) {
+    console.warn('[Tide] stock shuffle failed, asking the server instead', e);
+  }
   try {
     const sessionId = await ownSessionId();
     if (!sessionId) throw new Error('own session not found');
     await api(`/Sessions/${sessionId}/Playing`, { method: 'POST', query: { playCommand: 'PlayShuffle', itemIds: id } });
+    showRemoteIfCasting();
   } catch (e) {
     console.warn('[Tide] shuffle failed', e);
   }
