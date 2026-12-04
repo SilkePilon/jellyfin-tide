@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "0.7.0.0",
+        "changelog": "v0.7.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/SilkePilon/jellyfin-tide/releases/download/v0.7.0/tide_0.7.0.zip",
+        "checksum": "6f46c109e04b0617cf2c347fb644d191",
+        "timestamp": "2026-12-04T19:40:36Z"
+      },
+      {
         "version": "0.6.4.0",
         "changelog": "v0.6.4",
         "targetAbi": "12.4.0.0",
