@@ -14,7 +14,7 @@ export interface StockPM {
   isPlayingLocally(mediaTypes?: string[]): boolean;
 }
 export interface StockPlayOptions {
-  ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string;
+  ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string; shuffle?: boolean;
 }
 
 type WebpackRequire = ((id: string) => unknown) & { m?: Record<string, { toString(): string }> };
