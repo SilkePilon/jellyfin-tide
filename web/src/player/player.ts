@@ -2,6 +2,7 @@ import './player.css';
 import { api, jfApiClient } from '../api/client';
 import { invalidate } from '../api/cache';
 import { play } from '../api/actions';
+import { isCasting } from '../api/stockPlayback';
 import { getEpisodes, getItem, type JfDetail } from '../api/item';
 import { fmtRuntime, h, icon } from '../ui/dom';
 import { ROUTES, SELECTORS } from '../router/selectors';
@@ -260,6 +261,9 @@ export const PLAYER_TAKEOVER: Takeover = {
   },
 };
 
+/** How long the loading screen waits for #/video before it gives up (a lost play command, a remote player). */
+export const PLAY_START_TIMEOUT_MS = 20_000;
+
 /** K1 starts the moment Tide asks to play (the route change can take seconds). */
 export function initPlayLoading(cfg: ClientConfig): () => void {
   if (cfg.enablePlayer === false) return () => {};
@@ -267,11 +271,13 @@ export function initPlayLoading(cfg: ClientConfig): () => void {
   let safety: ReturnType<typeof setTimeout> | undefined;
   const onPlay = (e: Event) => {
     const id = (e as CustomEvent<{ id: string }>).detail?.id;
-    if (!id) return;
+    // Casting plays on the TV: there is no local player to wait for, and the screen would cover the stock remote.
+    if (!id || isCasting()) return;
     loading.show(id);
     loading.update(0, loadingPercent(0, null, null), loadingSteps(null, null));
     if (safety) clearTimeout(safety);
-    safety = setTimeout(() => loading.hide(), 90_000);
+    // Once #/video is open the player takes over the loading screen; until then, give up after 20 s.
+    safety = setTimeout(() => { if (!ROUTES.isPlayer()) loading.hide(); }, PLAY_START_TIMEOUT_MS);
   };
   const onRoute = () => { if (!ROUTES.isPlayer() && loading.isOn() && !document.querySelector('.videoPlayerContainer video')) setTimeout(() => { if (!ROUTES.isPlayer()) loading.hide(); }, 15_000); };
   // Plays started from stock buttons (detail page Play/Resume, card play overlays) never call Tide's play():
