@@ -107,6 +107,7 @@ export async function mountDetails(host: HTMLElement, _cfg: ClientConfig, loc: L
         header.el.after(eps.el);
         // The episode's file info and the quality badge load in parallel.
         const [full] = await Promise.all([target ? getItem(target.Id).catch(() => null) : Promise.resolve(null), qualityP]);
+        if (!disposed) header.setSource(full?.MediaSources?.[0]);
         placeAbout(target ? { src: full?.MediaSources?.[0], label: `Your file · ${epLabel(target)}` } : null);
       } catch (e) {
         console.warn('[Tide] series sections failed', e);

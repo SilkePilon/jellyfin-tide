@@ -1,7 +1,7 @@
 import './details.css';
 import { imageUrl } from '../api/client';
 import { play, playShuffle, refreshItem, setFavourite, setWatched } from '../api/actions';
-import { getLocalTrailerId, isAdmin, type JfDetail } from '../api/item';
+import { getLocalTrailerId, isAdmin, type JfDetail, type JfSource } from '../api/item';
 import { fmtRuntime, h, icon } from '../ui/dom';
 import { minutesLeft, progressRing } from '../ui/cards';
 import { toggleButton } from '../ui/toggle';
@@ -11,10 +11,16 @@ import { menuItem, openPopover } from '../ui/popover';
 import { openYouTubeModal } from '../ui/trailerModal';
 import { endsAt, epLabel, yearSpan, youtubeId } from './logic';
 import { renderNextUp } from './nextUp';
+import { subtitlePill } from './subtitles';
 import { ROUTES } from '../router/selectors';
 import type { JfItem, Quality } from '../types';
 
-export interface Header { el: HTMLElement; col: HTMLElement; setTarget(ep: JfItem | null): void; setQuality(q: Quality | null): void; setNextEpisode(ep: JfItem | null): void }
+export interface Header {
+  el: HTMLElement; col: HTMLElement;
+  setTarget(ep: JfItem | null): void; setQuality(q: Quality | null): void; setNextEpisode(ep: JfItem | null): void;
+  /** The file the Play button plays (a series' target episode): its subtitles fill the subtitle pill. */
+  setSource(src: JfSource | undefined): void;
+}
 
 export function primaryLabel(item: JfDetail, ep: JfItem | null): { text: string; left: string | null; pct: number; target: string } {
   const t = item.Type === 'Series' ? ep : item;
@@ -72,7 +78,11 @@ export function renderHeader(item: JfDetail): Header {
   // Primary: ring + label + dim time (R3, same parts as the hero Resume).
   const primary = h('button', { class: 'tide-btn tide-btn-w tide-btn-lg tide-dh-primary', type: 'button' }) as HTMLButtonElement;
   let target = item.Id;
-  primary.addEventListener('click', () => void play(target));
+  // Subtitles picked here go with Play, Resume and Play from start.
+  const subs = subtitlePill();
+  if (item.Type !== 'Series') subs.set(item.MediaSources?.[0]);
+  const playTarget = (ticks?: number) => void play(target, ticks, { subtitleStreamIndex: subs.value() });
+  primary.addEventListener('click', () => playTarget());
   const paint = (ep: JfItem | null) => {
     const l = primaryLabel(item, ep);
     target = l.target;
@@ -98,7 +108,7 @@ export function renderHeader(item: JfDetail): Header {
   more.addEventListener('click', async () => {
     const list = h('div', {});
     const pos = item.Type === 'Movie' ? item.UserData?.PlaybackPositionTicks ?? 0 : 0;
-    if (item.Type === 'Series' || pos > 0) list.append(menuItem('Play from start', 'replay', () => void play(target, 0)));
+    if (item.Type === 'Series' || pos > 0) list.append(menuItem('Play from start', 'replay', () => playTarget(0)));
     if (item.Type === 'Series') list.append(menuItem('Shuffle', 'shuffle', () => void playShuffle(item.Id)));
     list.append(menuItem('Copy link', 'link', () => void navigator.clipboard?.writeText(location.href)));
     if (await isAdmin()) {
@@ -109,7 +119,7 @@ export function renderHeader(item: JfDetail): Header {
   });
   const moreWrap = h('span', { class: 'tide-dh-morewrap' }, more);
 
-  const btns = h('div', { class: 'tide-dh-btns' }, primary, trailer, fav, seen, moreWrap);
+  const btns = h('div', { class: 'tide-dh-btns' }, primary, subs.el, trailer, fav, seen, moreWrap);
   const ends = isEp ? endsAt(item.RunTimeTicks, item.UserData?.PlaybackPositionTicks) : null;
   const meta = metaLine(item);
   if (ends) meta.append(h('span', { class: 'tide-dh-ends' }, `ends at ${ends}`));
@@ -131,6 +141,7 @@ export function renderHeader(item: JfDetail): Header {
       col.querySelector('.tide-nu')?.remove();
       if (ep) col.insertBefore(renderNextUp(ep, 'NEXT EPISODE'), back);
     },
+    setSource: (src) => subs.set(src),
     setQuality: (q) => { const b = qualityBadge(q, true); const slot = el.querySelector('.tide-dh-q'); if (slot) slot.replaceChildren(...(b ? [b] : [])); },
   };
 }

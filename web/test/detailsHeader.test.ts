@@ -35,9 +35,10 @@ test('movie header: meta line, tagline, buttons, trailer opens youtube modal, pr
   expect(hd.el.querySelector('.tide-dh-meta .tide-chip')?.textContent).toBe('PG-13');
   expect(hd.el.querySelector('.tide-dh-tag')?.textContent).toBe('Feel the need.');
   expect(hd.el.querySelector('.tide-dh-primary')?.textContent).toContain('Resume');
-  expect(hd.el.querySelectorAll('.tide-dh-btns > *').length).toBe(5); // primary, trailer, ♥, ✓, ⋯
+  expect(hd.el.querySelectorAll('.tide-dh-btns > *').length).toBe(6); // primary, subtitles (hidden: no tracks), trailer, ♥, ✓, ⋯
+  expect(hd.el.querySelector<HTMLElement>('.tide-dh-subswrap')!.hidden).toBe(true);
   (hd.el.querySelector('.tide-dh-primary') as HTMLButtonElement).click();
-  expect(play).toHaveBeenCalledWith('m');
+  expect(play).toHaveBeenCalledWith('m', undefined, { subtitleStreamIndex: undefined });
   (hd.el.querySelector('.tide-dh-trailer') as HTMLButtonElement).click();
   await vi.waitFor(() => expect(document.querySelector('.tide-trailer iframe')?.getAttribute('src')).toContain('giXco2jaZ_4'));
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -54,7 +55,29 @@ test('series header: no trailer button without trailers; primary waits for setTa
   expect(p.textContent).toContain('Resume S3 E1');
   expect(p.textContent).toContain('38m left');
   p.click();
-  expect(play).toHaveBeenCalledWith('e1');
+  expect(play).toHaveBeenCalledWith('e1', undefined, { subtitleStreamIndex: undefined });
+});
+
+test('subtitle pill: the pick goes with Play; a series gets it from its target episode', () => {
+  const src = { Id: 'src', DefaultSubtitleStreamIndex: -1, MediaStreams: [{ Type: 'Subtitle', Index: 5, DisplayTitle: 'English - SRT', Language: 'eng' }] };
+  const hd = renderHeader({ ...movie, MediaSources: [src] });
+  document.body.append(hd.el);
+  const wrap = hd.el.querySelector<HTMLElement>('.tide-dh-subswrap')!;
+  expect(wrap.hidden).toBe(false);
+  expect(wrap.textContent).toContain('Off');
+  wrap.querySelector('button')!.click();
+  document.querySelectorAll<HTMLElement>('.tide-pop [role=menuitem]')[1]!.click();
+  hd.el.querySelector<HTMLButtonElement>('.tide-dh-primary')!.click();
+  expect(play).toHaveBeenLastCalledWith('m', undefined, { subtitleStreamIndex: 5 });
+  hd.el.remove();
+
+  const sh = renderHeader(series);
+  expect(sh.el.querySelector<HTMLElement>('.tide-dh-subswrap')!.hidden).toBe(true);
+  sh.setTarget(ep);
+  sh.setSource({ ...src, DefaultSubtitleStreamIndex: 5 });
+  expect(sh.el.querySelector<HTMLElement>('.tide-dh-subswrap')!.hidden).toBe(false);
+  sh.el.querySelector<HTMLButtonElement>('.tide-dh-primary')!.click();
+  expect(play).toHaveBeenLastCalledWith('e1', undefined, { subtitleStreamIndex: 5 });
 });
 
 test('next up strip', () => {
