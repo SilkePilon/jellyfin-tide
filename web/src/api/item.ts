@@ -3,7 +3,7 @@ import type { JfItem } from '../types';
 
 export interface JfPerson { Id: string; Name: string; Role?: string; Type: string; PrimaryImageTag?: string }
 export interface JfStream { Type: string; Index?: number; Title?: string; IsForced?: boolean; IsHearingImpaired?: boolean; IsExternal?: boolean; ChannelLayout?: string; Codec?: string; Profile?: string; Width?: number; Height?: number; VideoRange?: string; VideoRangeType?: string; DisplayTitle?: string; Language?: string; IsDefault?: boolean }
-export interface JfSource { Id: string; Name?: string; Size?: number; MediaStreams?: JfStream[] }
+export interface JfSource { Id: string; Name?: string; Size?: number; MediaStreams?: JfStream[]; DefaultSubtitleStreamIndex?: number }
 export interface JfDetail extends JfItem {
   OfficialRating?: string; Taglines?: string[]; Studios?: { Name: string }[]; People?: JfPerson[];
   RemoteTrailers?: { Url?: string }[]; LocalTrailerCount?: number; PremiereDate?: string; EndDate?: string;
