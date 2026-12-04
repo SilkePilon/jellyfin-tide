@@ -72,3 +72,22 @@ test('shuffle goes through the stock manager too', async () => {
   expect(playStock).toHaveBeenCalledWith({ ids: ['series1'], shuffle: true });
   expect(f.mock.calls.some(([u]) => String(u).includes('/Playing'))).toBe(false);
 });
+
+test('casting: the server fallback also opens the remote page', async () => {
+  route();
+  vi.mocked(isCasting).mockReturnValue(true);
+  vi.mocked(playStock).mockResolvedValue(false);
+  await play('item1', 0);
+  expect(showRemote).toHaveBeenCalledTimes(1);
+  vi.mocked(showRemote).mockClear();
+  await playShuffle('series1');
+  expect(showRemote).toHaveBeenCalledTimes(1);
+});
+
+test('a player that turns remote while the play starts still gets the remote page', async () => {
+  route();
+  vi.mocked(isCasting).mockReturnValueOnce(false).mockReturnValue(true);
+  await play('item1', 0);
+  expect(events).toEqual(['item1']); // K1 went up (local at the time); the remote page's route change takes it down
+  expect(showRemote).toHaveBeenCalledTimes(1);
+});

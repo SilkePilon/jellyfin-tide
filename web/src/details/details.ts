@@ -105,9 +105,10 @@ export async function mountDetails(host: HTMLElement, _cfg: ClientConfig, loc: L
         const eps = renderEpisodes(item.Id, sorted, startIdx, next, firstEps);
         disposers.push(eps.dispose);
         header.el.after(eps.el);
-        // The episode's file info and the quality badge load in parallel.
-        const [full] = await Promise.all([target ? getItem(target.Id).catch(() => null) : Promise.resolve(null), qualityP]);
-        if (!disposed) header.setSource(full?.MediaSources?.[0]);
+        // The episode's file info and the quality badge load in parallel; the subtitle picker needs only the file.
+        const fullP = target ? getItem(target.Id).catch(() => null) : Promise.resolve(null);
+        void fullP.then((f) => { if (!disposed) header.setSource(f?.MediaSources?.[0]); });
+        const [full] = await Promise.all([fullP, qualityP]);
         placeAbout(target ? { src: full?.MediaSources?.[0], label: `Your file · ${epLabel(target)}` } : null);
       } catch (e) {
         console.warn('[Tide] series sections failed', e);

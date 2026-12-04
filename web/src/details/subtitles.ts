@@ -29,6 +29,7 @@ export function subtitlePill(): SubtitlePill {
     const t = tracks.find((x) => x.index === current);
     label.textContent = t ? t.label : 'Off';
     btn.title = t?.sub ? `${t.label} · ${t.sub}` : label.textContent;
+    btn.setAttribute('aria-label', `Subtitles: ${btn.title}`);
   };
   btn.addEventListener('click', (e) => {
     e.preventDefault();
@@ -43,7 +44,10 @@ export function subtitlePill(): SubtitlePill {
   return {
     el,
     set(src) {
-      tracks = trackLists(src ? ({ MediaSources: [src] } as JfDetail) : null).subtitles;
+      const external = new Set((src?.MediaStreams ?? []).filter((x) => x.Type === 'Subtitle' && x.IsExternal).map((x) => x.Index));
+      // The player's labels drop "External"; here it helps tell a downloaded .srt from the one inside the file.
+      tracks = trackLists(src ? ({ MediaSources: [src] } as JfDetail) : null).subtitles
+        .map((t) => (external.has(t.index) && !/\bExternal\b/.test(t.sub) ? { ...t, sub: t.sub ? `${t.sub} · External` : 'External' } : t));
       el.hidden = tracks.length === 0;
       current = tracks.length ? defaultSubtitle(src) : undefined;
       if (current !== undefined && current >= 0 && !tracks.some((t) => t.index === current)) current = -1;

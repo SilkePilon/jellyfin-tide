@@ -31,7 +31,7 @@ Spec: `docs/superpowers/specs/2026-12-04-tide-cast-and-subtitle-picker-design.md
   - `isCasting(): boolean`
   - `playStock(o: StockPlayOptions): Promise<boolean>`
   - `showRemote(): void`
-  - `StockPlayOptions = { ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string; serverId?: string }`
+  - `StockPlayOptions = { ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string; shuffle?: boolean }` (`serverId` is added internally)
 
 **Steps:**
 - [ ] Write the tests. Each one installs a fake `self.webpackChunk` whose `push` calls the runtime callback with a fake `require` (with `m` factories), then checks:
@@ -126,7 +126,7 @@ Spec: `docs/superpowers/specs/2026-12-04-tide-cast-and-subtitle-picker-design.md
 ### Task 6: e2e and release
 
 **Files:**
-- Modify: `e2e/tests/details.spec.ts`, `e2e/tests/player.spec.ts`
+- Modify: `e2e/tests/cast.spec.ts` (new), `e2e/tests/player.spec.ts`
 - Bump versions in `web/package.json` and `server/Jellyfin.Plugin.Tide/*.csproj`
 
 **e2e:**

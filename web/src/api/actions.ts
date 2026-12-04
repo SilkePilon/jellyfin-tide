@@ -47,27 +47,32 @@ async function playViaServer(id: string, ticks: number, opts: PlayOptions): Prom
  */
 export async function play(id: string, startPositionTicks?: number, opts: PlayOptions = {}): Promise<void> {
   invalidate();
-  const casting = isCasting();
-  if (!casting) window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
+  if (!isCasting()) window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
   try {
     const ticks = startPositionTicks ?? (await resumeTicks(id));
+    let started = false;
     try {
-      const ok = await playStock({
+      started = await playStock({
         ids: [id], startPositionTicks: ticks > 0 ? ticks : undefined,
         subtitleStreamIndex: opts.subtitleStreamIndex, audioStreamIndex: opts.audioStreamIndex,
       });
-      if (ok) {
-        if (casting) showRemote();
-        return;
-      }
     } catch (e) {
       console.warn('[Tide] stock play failed, asking the server instead', e);
     }
-    await playViaServer(id, ticks, opts);
+    if (!started) await playViaServer(id, ticks, opts);
+    showRemoteIfCasting();
   } catch (e) {
     console.warn('[Tide] play failed, opening details', e);
     openDetails(id);
   }
+}
+
+/**
+ * Asked again after the play started: the player can have turned remote in the meantime. The remote page's route
+ * change also takes down a loading screen that went up while the player was still local.
+ */
+function showRemoteIfCasting(): void {
+  if (isCasting()) showRemote();
 }
 
 export async function setWatched(id: string, on: boolean): Promise<void> {
@@ -85,10 +90,7 @@ export async function setFavourite(id: string, on: boolean): Promise<void> {
 export async function playShuffle(id: string): Promise<void> {
   invalidate();
   try {
-    if (await playStock({ ids: [id], shuffle: true })) {
-      if (isCasting()) showRemote();
-      return;
-    }
+    if (await playStock({ ids: [id], shuffle: true })) { showRemoteIfCasting(); return; }
   } catch (e) {
     console.warn('[Tide] stock shuffle failed, asking the server instead', e);
   }
@@ -96,6 +98,7 @@ export async function playShuffle(id: string): Promise<void> {
     const sessionId = await ownSessionId();
     if (!sessionId) throw new Error('own session not found');
     await api(`/Sessions/${sessionId}/Playing`, { method: 'POST', query: { playCommand: 'PlayShuffle', itemIds: id } });
+    showRemoteIfCasting();
   } catch (e) {
     console.warn('[Tide] shuffle failed', e);
   }

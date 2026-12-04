@@ -32,6 +32,7 @@ test('hidden until a source with subtitles is set; value is undefined until then
   expect(p.el.hidden).toBe(false);
   expect(p.value()).toBe(3);
   expect(p.el.textContent).toContain('English');
+  expect(p.el.querySelector('button')!.getAttribute('aria-label')).toMatch(/^Subtitles: English/);
 });
 
 test('picking a track or Off updates the label and the value', () => {
@@ -46,6 +47,8 @@ test('picking a track or Off updates the label and the value', () => {
   expect(items.map((i) => i.querySelector('.tide-pop-label')!.textContent)).toEqual(['Off', 'Dutch', 'English', 'English']);
   expect(items[2]!.getAttribute('aria-current')).toBe('true');
   expect(items[3]!.textContent).toContain('SDH');
+  expect(items[3]!.textContent).toContain('External');
+  expect(items[2]!.textContent).not.toContain('External');
   items[1]!.click();
   expect(p.value()).toBe(2);
   expect(btn.textContent).toContain('Dutch');

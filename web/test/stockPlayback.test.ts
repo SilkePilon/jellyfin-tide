@@ -1,4 +1,4 @@
-import { findPlaybackManager, isCasting, playStock, resetStockPlayback, showRemote } from '../src/api/stockPlayback';
+import { currentLocalVideo, findPlaybackManager, isCasting, playStock, resetStockPlayback, showRemote, stopStock } from '../src/api/stockPlayback';
 
 type Factory = ((...a: unknown[]) => unknown) & { toString(): string };
 
@@ -80,4 +80,31 @@ test('showRemote opens the stock now-playing page', () => {
   (window as any).Emby = { Page: { showNowPlaying } };
   showRemote();
   expect(showNowPlaying).toHaveBeenCalled();
+});
+
+test('currentLocalVideo: the manager item when it plays locally, {} for a stock <video> still starting, else null', () => {
+  const pm = { ...fakePM(true), isPlayingLocally: vi.fn(() => false), currentItem: vi.fn(() => ({ Id: 'm' })) };
+  installWebpack({ 7: PM_SRC }, { 7: { f: pm } });
+  expect(currentLocalVideo()).toBeNull();
+  const box = document.createElement('div');
+  box.className = 'videoPlayerContainer';
+  const v = document.createElement('video');
+  box.append(v);
+  document.body.append(box);
+  expect(currentLocalVideo()).toBeNull(); // paused
+  Object.defineProperty(v, 'paused', { value: false });
+  expect(currentLocalVideo()).toEqual({});
+  pm.isPlayingLocally.mockReturnValue(true);
+  expect(currentLocalVideo()).toEqual({ Id: 'm' });
+  box.remove();
+});
+
+test('stopStock stops each local video player by name (a start in flight is not the current player)', () => {
+  const html = { name: 'Html Video Player', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Video' };
+  const audio = { name: 'Html Audio Player', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Audio' };
+  const cast = { name: 'Chromecast', isLocalPlayer: false };
+  const pm = { ...fakePM(true), stop: vi.fn(), getPlayers: () => [html, audio, cast] };
+  installWebpack({ 7: PM_SRC }, { 7: { f: pm } });
+  stopStock();
+  expect(pm.stop.mock.calls).toEqual([[html]]);
 });

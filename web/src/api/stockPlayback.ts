@@ -13,6 +13,8 @@ export interface StockPM {
   getCurrentPlayer(): StockPlayer | null | undefined;
   isPlayingLocally(mediaTypes?: string[]): boolean;
   stop?(player?: unknown): unknown;
+  currentItem?(player: unknown): unknown;
+  getPlayers?(): (StockPlayer & { canPlayMediaType?(t: string): boolean })[];
 }
 export interface StockPlayOptions {
   ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string; shuffle?: boolean;
@@ -85,12 +87,32 @@ export function showRemote(): void {
   else location.hash = '#/queue';
 }
 
-/** A video is playing in this browser (not on a cast target). */
-export function isPlayingLocalVideo(): boolean {
-  try { return !!findPlaybackManager()?.isPlayingLocally(['Video']); } catch { return false; }
+export interface PlayingItem { Id?: string; SeriesId?: string; SeasonId?: string; ParentId?: string }
+
+/**
+ * The video starting or playing in this browser (not on a cast target): its item when the manager knows it, `{}` when
+ * it doesn't yet, null when nothing plays. While a start is in flight the manager has no current player, but the stock
+ * `<video>` already plays (an MSE blob, so its src names no item).
+ */
+export function currentLocalVideo(): PlayingItem | null {
+  try {
+    const pm = findPlaybackManager();
+    if (pm?.isPlayingLocally(['Video'])) return (pm.currentItem?.(pm.getCurrentPlayer()) as PlayingItem | null | undefined) ?? {};
+    const v = document.querySelector<HTMLVideoElement>('.videoPlayerContainer video');
+    return v && !v.paused ? {} : null;
+  } catch { return null; }
 }
 
-/** Stop the current playback (used to cancel a start the user walked away from). */
+/**
+ * Stop local video playback (used to cancel a start the user walked away from). Stops each local video player by
+ * name: a start still in flight is not the current player yet, so a bare `stop()` would not reach it.
+ */
 export function stopStock(): void {
-  try { void findPlaybackManager()?.stop?.(); } catch { /* nothing to stop */ }
+  try {
+    const pm = findPlaybackManager();
+    if (!pm?.stop) return;
+    const local = (pm.getPlayers?.() ?? []).filter((p) => p.isLocalPlayer && (p.canPlayMediaType?.('Video') ?? true));
+    if (!local.length) { void pm.stop(); return; }
+    for (const p of local) { try { void pm.stop(p); } catch { /* next */ } }
+  } catch { /* nothing to stop */ }
 }

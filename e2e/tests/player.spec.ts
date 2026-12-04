@@ -34,6 +34,7 @@ test('loading screen appears on play and fades when the video plays', async ({ p
 });
 
 test('back while a play is still starting cancels it: no stuck loading screen, no pull into the player later', async ({ page, request }) => {
+  test.setTimeout(120_000);
   const id = await firstEpisode(request);
   await login(page);
   await page.goto(`/web/#/details?id=${id}`);
@@ -41,10 +42,13 @@ test('back while a play is still starting cancels it: no stuck loading screen, n
   await expect(page.locator('.tide-ld.show')).toBeVisible();
   await page.goBack();
   await expect(page.locator('.tide-ld.show')).toHaveCount(0);
-  // jellyfin-web still opens the stream a few seconds later: Tide stops it, so the user stays where they went.
-  await page.waitForTimeout(12_000);
-  expect(page.url()).not.toContain('#/video');
-  expect(await page.evaluate(() => { const v = document.querySelector('video'); return !!v && !v.paused; })).toBe(false);
+  // jellyfin-web still opens the stream seconds later: Tide stops it. Watch the whole 60 s cancel window.
+  const playerVideoPlaying = () => page.evaluate(() => { const v = document.querySelector<HTMLVideoElement>('.videoPlayerContainer video'); return !!v && !v.paused; });
+  for (let t = 0; t < 65_000; t += 5_000) {
+    await page.waitForTimeout(5_000);
+    expect(page.url()).not.toContain('#/video');
+    expect(await playerVideoPlaying()).toBe(false);
+  }
 });
 
 test('Tide controls replace the stock OSD and drive playback', async ({ page, request }, info) => {

@@ -35,9 +35,9 @@ Date: 2026-12-04. Status: approved.
 | Unit | Responsibility |
 |---|---|
 | `api/stockPlayback.ts` (new) | `findPlaybackManager()`: memoised webpack lookup, `null` when not found. `isCasting()`. `playStock(opts)`, which returns `false` when no manager was found. `showRemote()`. |
-| `api/actions.ts` `play(id, opts?)` | `opts` is `{ startPositionTicks?, subtitleStreamIndex?, audioStreamIndex?, mediaSourceId? }`. Resolves the resume point, then plays through the stock manager. Casting: no `tide:play` event, then `showRemote()`. Local: dispatches `tide:play` as now. Fallback: server `PlayNow` with the same indexes. |
-| `player/player.ts` `initPlayLoading` | Ignores `tide:play` and stock play clicks while casting. Safety timeout drops from 90 s to 20 s when `#/video` never appears. |
-| `details/subtitles.ts` (new) | `subtitleTracks(src)`, `subtitleLabel(track)`, `defaultSubtitle(src)` (pure), and `renderSubtitlePill(onPick)` with `set(src)`. |
+| `api/actions.ts` `play(id, startPositionTicks?, opts?)` | `opts` is `{ subtitleStreamIndex?, audioStreamIndex? }`. Resolves the resume point, then plays through the stock manager, falling back to a server `PlayNow` with the same indexes. Local: dispatches `tide:play`. When the player is remote after the start (asked again then): `showRemote()`. `playShuffle()` follows the same paths. |
+| `player/player.ts` `initPlayLoading` | Ignores `tide:play` and stock play clicks while casting. Gives up after 20 s unless Tide's player is mounted on `#/video`. A route change before `#/video` (via `onLocationChange`: 12.4 navigates with pushState) cancels the start: the screen hides and that item's playback (or an episode of that series / season) is stopped if jellyfin-web opens it within 60 s. |
+| `details/subtitles.ts` (new) | `defaultSubtitle(src)` (pure) and `subtitlePill()`, which exposes `set(src)` and `value()`; labels come from `trackLists()`, plus an External marker. |
 | `details/header.ts` | Mounts the pill after Play and passes the pick to `play()`. New `setSource(src)` for the series target episode. |
 | `details/details.ts` | Calls `header.setSource()` with the media source of the item or the target episode. |
 
@@ -55,8 +55,9 @@ Date: 2026-12-04. Status: approved.
   - The pill renders and is hidden without tracks.
   - `initPlayLoading` ignores plays while casting.
 - **e2e (Playwright):**
-  - The movie page shows the pill. Picking a track and pressing Play gives a session `PlayState.SubtitleStreamIndex` equal to the pick.
-  - Remote target: a second browser context logs in as the same user. The first context selects it through the cast menu ("Play on"); jellyfin-web uses the same non-local player path as for a Chromecast. After Play, the first context ends up on `#/queue` and the Tide loading screen is not shown.
+  - The subtitled episode page shows the pill. Picking a track and pressing Play gives a session `PlayState.SubtitleStreamIndex` equal to the pick.
+  - Remote target: a second browser context logs in as the same user. The first context selects it through jellyfin-web's playback manager (`trySetActivePlayer`, what the cast menu calls) as the test equivalent of "Play on"; jellyfin-web uses the same non-local player path as for a Chromecast. After Play, the first context ends up on `#/queue` and the Tide loading screen is not shown.
+  - Back while a play is starting: no loading screen, and no pull into `#/video` during the 60 s cancel window.
 
 ## Out of scope
 
