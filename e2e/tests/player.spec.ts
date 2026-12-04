@@ -33,6 +33,20 @@ test('loading screen appears on play and fades when the video plays', async ({ p
   await expect(page.locator('.tide-ld.show')).toHaveCount(0);
 });
 
+test('back while a play is still starting cancels it: no stuck loading screen, no pull into the player later', async ({ page, request }) => {
+  const id = await firstEpisode(request);
+  await login(page);
+  await page.goto(`/web/#/details?id=${id}`);
+  await page.locator('#itemDetailPage:not(.hide) .tide-dh-primary').click();
+  await expect(page.locator('.tide-ld.show')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.tide-ld.show')).toHaveCount(0);
+  // jellyfin-web still opens the stream a few seconds later: Tide stops it, so the user stays where they went.
+  await page.waitForTimeout(12_000);
+  expect(page.url()).not.toContain('#/video');
+  expect(await page.evaluate(() => { const v = document.querySelector('video'); return !!v && !v.paused; })).toBe(false);
+});
+
 test('Tide controls replace the stock OSD and drive playback', async ({ page, request }, info) => {
   test.skip(info.project.name === 'phone', 'desktop controls');
   const id = await firstEpisode(request);
