@@ -1,0 +1,85 @@
+/**
+ * jellyfin-web's own playbackManager, reached through the webpack runtime (12.4 has no global for it).
+ *
+ * Playing through it instead of a server `PlayNow` round trip means playback starts on whatever player the user has
+ * picked, including a Chromecast, and does not depend on this browser's websocket being connected. The 12.4 runtime
+ * exposes the module factories (`require.m`), not the module cache, so the module is found by its factory source and
+ * then `require`d: it is loaded at app start, so that returns the live instance. See
+ * docs/superpowers/specs/2026-12-04-tide-cast-and-subtitle-picker-design.md.
+ */
+export interface StockPlayer { isLocalPlayer?: boolean; name?: string }
+export interface StockPM {
+  play(options: Record<string, unknown>): Promise<unknown> | unknown;
+  getCurrentPlayer(): StockPlayer | null | undefined;
+  isPlayingLocally(mediaTypes?: string[]): boolean;
+}
+export interface StockPlayOptions {
+  ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string;
+}
+
+type WebpackRequire = ((id: string) => unknown) & { m?: Record<string, { toString(): string }> };
+
+let cached: StockPM | null | undefined;
+
+const isPM = (v: unknown): v is StockPM => {
+  const o = v as Partial<StockPM> | null;
+  return !!o && typeof o === 'object' && typeof o.play === 'function' && typeof o.getCurrentPlayer === 'function' && typeof o.isPlayingLocally === 'function';
+};
+
+function lookup(): StockPM | null {
+  const chunks = (self as unknown as { webpackChunk?: { push(d: unknown[]): unknown } }).webpackChunk;
+  if (!chunks || typeof chunks.push !== 'function') return null;
+  let req: WebpackRequire | null = null;
+  chunks.push([[`tide-${Date.now()}-${Math.random()}`], {}, (r: WebpackRequire) => { req = r; }]);
+  const r = req as WebpackRequire | null;
+  if (!r?.m) return null;
+  for (const id of Object.keys(r.m)) {
+    let src = '';
+    try { src = String(r.m[id]); } catch { continue; }
+    if (!src.includes('getCurrentPlayer') || !src.includes('isPlayingLocally')) continue;
+    let exp: unknown;
+    try { exp = r(id); } catch { continue; }
+    if (isPM(exp)) return exp;
+    if (exp && typeof exp === 'object') {
+      const hit = Object.values(exp as Record<string, unknown>).find(isPM);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+/** The stock playbackManager, or null when it can't be found (another jellyfin-web build). Memoised once found. */
+export function findPlaybackManager(): StockPM | null {
+  if (cached) return cached;
+  try { cached = lookup(); } catch { cached = null; }
+  const found = cached;
+  if (!found) cached = undefined; // retry next time: the app may still be starting
+  return found ?? null;
+}
+
+/** Test hook. */
+export function resetStockPlayback(): void { cached = undefined; }
+
+/** True when the current player is a remote one (Chromecast, another session via "Play on"). */
+export function isCasting(): boolean {
+  try { return findPlaybackManager()?.getCurrentPlayer()?.isLocalPlayer === false; } catch { return false; }
+}
+
+/** Play on the current player. Resolves false when the stock manager is not available. */
+export async function playStock(o: StockPlayOptions): Promise<boolean> {
+  const pm = findPlaybackManager();
+  if (!pm) return false;
+  const serverId = (window as unknown as { ApiClient?: { serverId?(): string } }).ApiClient?.serverId?.();
+  const opts: Record<string, unknown> = { ...o };
+  for (const k of Object.keys(opts)) if (opts[k] === undefined) delete opts[k];
+  if (serverId) opts.serverId = serverId;
+  await pm.play(opts);
+  return true;
+}
+
+/** jellyfin-web's remote control page (#/queue): play/pause, seek, audio, subtitles, stop. */
+export function showRemote(): void {
+  const page = (window as unknown as { Emby?: { Page?: { showNowPlaying?(): unknown } } }).Emby?.Page;
+  if (page?.showNowPlaying) void page.showNowPlaying();
+  else location.hash = '#/queue';
+}
