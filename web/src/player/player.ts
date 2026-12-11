@@ -2,7 +2,7 @@ import './player.css';
 import { api, jfApiClient } from '../api/client';
 import { invalidate } from '../api/cache';
 import { play } from '../api/actions';
-import { currentLocalVideo, isCasting, stopStock } from '../api/stockPlayback';
+import { currentLocalVideo, isCasting, isNativeVideoPlayer, stopStock } from '../api/stockPlayback';
 import { onLocationChange } from '../router/location';
 import { getEpisodes, getItem, type JfDetail } from '../api/item';
 import { fmtRuntime, h, icon } from '../ui/dom';
@@ -167,7 +167,7 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     if (n.item.Id !== itemKey) {
       itemKey = n.item.Id;
       const v0 = bridge.video();
-      if (!loading.isOn() && !(v0 && v0.currentTime > 0 && !v0.paused)) { loading.show(n.item.Id); loading.update(1, null, loadingSteps(n.transcode, null)); }
+      if (!loading.isOn() && !(v0 && v0.currentTime > 0 && (!v0.paused || v0.readyState >= 2))) { loading.show(n.item.Id); loading.update(1, null, loadingSteps(n.transcode, null)); }
       void onItem(n);
     }
     else menusData();
@@ -278,8 +278,9 @@ export function initPlayLoading(cfg: ClientConfig): () => void {
   let cancelWatch: ReturnType<typeof setTimeout> | undefined;
   /** The item of the play K1 is showing (a series / season id when a stock card started it). */
   let pending: string | null = null;
+  let leftView = false;
   const endCancel = () => { if (cancelWatch) clearTimeout(cancelWatch); cancelWatch = undefined; };
-  const hide = () => { loading.hide(); if (safety) clearTimeout(safety); };
+  const hide = () => { loading.hide(); pending = null; leftView = false; if (safety) clearTimeout(safety); safety = undefined; };
   /**
    * The user left the page while a play was starting (back button, a link). jellyfin-web does not cancel a start: the
    * stream would open seconds later and pull them into #/video, behind a loading screen that never left. Drop the
@@ -305,21 +306,35 @@ export function initPlayLoading(cfg: ClientConfig): () => void {
   const onPlay = (e: Event) => {
     const id = (e as CustomEvent<{ id: string }>).detail?.id;
     endCancel();
-    // Casting plays on the TV: there is no local player to wait for, and the screen would cover the stock remote.
-    if (!id || isCasting()) return;
+    // Casting plays on the TV; native / external mobile players render outside #/video with their own UI.
+    if (!id || isCasting() || isNativeVideoPlayer()) return;
     pending = id;
+    leftView = false;
     loading.show(id);
     loading.update(0, loadingPercent(0, null, null), loadingSteps(null, null));
     if (safety) clearTimeout(safety);
     // Once Tide's player is mounted on #/video it owns the screen; until then, give up after 20 s.
-    safety = setTimeout(() => { if (!ROUTES.isPlayer() || !document.querySelector('.tide-player-anchor')) loading.hide(); }, PLAY_START_TIMEOUT_MS);
+    safety = setTimeout(() => { if (!ROUTES.isPlayer() || !document.querySelector('.tide-player-anchor')) hide(); }, PLAY_START_TIMEOUT_MS);
   };
+  const onPlayEnd = () => {
+    if (!ROUTES.isPlayer() || !document.querySelector('.tide-player-anchor')) hide();
+  };
+  // Fallback for unrecognized native / external players: if the WebView was hidden or blurred (native player took
+  // focus) and then returns while still off #/video, drop K1 immediately instead of trapping the user behind it.
+  const waitingOffPlayer = () => loading.isOn() && !ROUTES.isPlayer() && !document.querySelector('.tide-player');
+  const onVisibility = () => {
+    if (!waitingOffPlayer()) return;
+    if (document.visibilityState === 'hidden') leftView = true;
+    else if (leftView) hide();
+  };
+  const onBlur = () => { if (waitingOffPlayer()) leftView = true; };
+  const onFocus = () => { if (leftView && waitingOffPlayer()) hide(); };
   // Any route change before #/video while K1 is up means the user went elsewhere. Once #/video is open the player owns
   // the screen (and hides it on unmount). 12.4's router navigates with pushState, which fires no hashchange.
   const onRoute = () => {
     if (ROUTES.isPlayer() || !loading.isOn() || document.querySelector('.tide-player')) return;
-    // The play went to a cast target (the stock remote page opens): nothing local to cancel.
-    if (isCasting() || !pending) { hide(); return; }
+    // The play went to a cast target or a native player: nothing in the web player to cancel.
+    if (isCasting() || isNativeVideoPlayer() || !pending) { hide(); return; }
     cancelStart(pending);
   };
   // Plays started from stock buttons (detail page Play/Resume, card play overlays) never call Tide's play():
@@ -332,7 +347,21 @@ export function initPlayLoading(cfg: ClientConfig): () => void {
     if (id) window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
   };
   window.addEventListener('tide:play', onPlay);
+  window.addEventListener('tide:playend', onPlayEnd);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('blur', onBlur);
+  window.addEventListener('focus', onFocus);
   const offRoute = onLocationChange(onRoute);
   document.addEventListener('click', onClick, true);
-  return () => { window.removeEventListener('tide:play', onPlay); offRoute(); document.removeEventListener('click', onClick, true); if (safety) clearTimeout(safety); endCancel(); };
+  return () => {
+    window.removeEventListener('tide:play', onPlay);
+    window.removeEventListener('tide:playend', onPlayEnd);
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('blur', onBlur);
+    window.removeEventListener('focus', onFocus);
+    offRoute();
+    document.removeEventListener('click', onClick, true);
+    if (safety) clearTimeout(safety);
+    endCancel();
+  };
 }

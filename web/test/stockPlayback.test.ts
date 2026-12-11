@@ -1,4 +1,4 @@
-import { currentLocalVideo, findPlaybackManager, isCasting, playStock, resetStockPlayback, showRemote, stopStock } from '../src/api/stockPlayback';
+import { currentLocalVideo, findPlaybackManager, isCasting, isNativeVideoPlayer, playStock, resetStockPlayback, showRemote, stopStock } from '../src/api/stockPlayback';
 
 type Factory = ((...a: unknown[]) => unknown) & { toString(): string };
 
@@ -30,6 +30,8 @@ const PM_SRC = 'function(e,t,n){var o=[{key:"getCurrentPlayer",value:function(){
 afterEach(() => {
   delete (self as unknown as { webpackChunk?: unknown }).webpackChunk;
   delete (window as unknown as { Emby?: unknown }).Emby;
+  delete (window as unknown as { NativePlayer?: unknown }).NativePlayer;
+  delete (window as unknown as { ExternalPlayer?: unknown }).ExternalPlayer;
   resetStockPlayback();
 });
 
@@ -107,4 +109,46 @@ test('stopStock stops each local video player by name (a start in flight is not 
   installWebpack({ 7: PM_SRC }, { 7: { f: pm } });
   stopStock();
   expect(pm.stop.mock.calls).toEqual([[html]]);
+});
+
+test('isNativeVideoPlayer detects Android NativePlayer / ExternalPlayer bridges and honours isEnabled()', () => {
+  expect(isNativeVideoPlayer()).toBe(false);
+  (window as any).NativePlayer = { isEnabled: () => true };
+  expect(isNativeVideoPlayer()).toBe(true);
+  (window as any).NativePlayer = { isEnabled: () => false };
+  expect(isNativeVideoPlayer()).toBe(false);
+  (window as any).ExternalPlayer = { isEnabled: () => true };
+  expect(isNativeVideoPlayer()).toBe(true);
+  // Casting takes precedence over a local native bridge.
+  installWebpack({ 7: PM_SRC }, { 7: { f: fakePM(false) } });
+  expect(isNativeVideoPlayer()).toBe(false);
+});
+
+test('isNativeVideoPlayer detects native video player plugins (ExoPlayer / iOS) but not HTML video or Desktop mpv', () => {
+  const html = { id: 'htmlvideoplayer', name: 'Html Video Player', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Video' };
+  const mpv = { id: 'mpvvideoplayer', name: 'MPV Video Player', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Video' };
+  const yt = { id: 'youtubeplayer', name: 'Youtube Player', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Video' };
+  const audio = { id: 'htmlaudioplayer', name: 'Html Audio Player', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Audio' };
+  const exo = { id: 'exoplayer', name: 'ExoPlayer', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Video' };
+  const ios = { id: 'nativevideoplayer', name: 'Native Video Player', isLocalPlayer: true, canPlayMediaType: (t: string) => t === 'Video' };
+
+  installWebpack({ 7: PM_SRC }, { 7: { f: { ...fakePM(true), getPlayers: () => [html, mpv, yt, audio] } } });
+  expect(isNativeVideoPlayer()).toBe(false);
+
+  resetStockPlayback();
+  installWebpack({ 7: PM_SRC }, { 7: { f: { ...fakePM(true), getPlayers: () => [exo, html] } } });
+  expect(isNativeVideoPlayer()).toBe(true);
+
+  // When Android Web player is selected, the disabled NativePlayer bridge overrides a lingering ExoPlayer plugin entry.
+  (window as any).NativePlayer = { isEnabled: () => false };
+  expect(isNativeVideoPlayer()).toBe(false);
+  delete (window as any).NativePlayer;
+
+  resetStockPlayback();
+  installWebpack({ 7: PM_SRC }, { 7: { f: { ...fakePM(true), getPlayers: () => [ios, html] } } });
+  expect(isNativeVideoPlayer()).toBe(true);
+
+  resetStockPlayback();
+  installWebpack({ 7: PM_SRC }, { 7: { f: { ...fakePM(true), getCurrentPlayer: () => ios, getPlayers: () => [html] } } });
+  expect(isNativeVideoPlayer()).toBe(true);
 });

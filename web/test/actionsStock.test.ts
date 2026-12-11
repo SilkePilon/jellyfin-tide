@@ -1,23 +1,29 @@
 import { play, playShuffle } from '../src/api/actions';
-import { isCasting, playStock, showRemote } from '../src/api/stockPlayback';
+import { isCasting, isNativeVideoPlayer, playStock, showRemote } from '../src/api/stockPlayback';
 
-vi.mock('../src/api/stockPlayback', () => ({ isCasting: vi.fn(() => false), playStock: vi.fn(async () => true), showRemote: vi.fn() }));
+vi.mock('../src/api/stockPlayback', () => ({ isCasting: vi.fn(() => false), isNativeVideoPlayer: vi.fn(() => false), playStock: vi.fn(async () => true), showRemote: vi.fn() }));
 
 const events: string[] = [];
+const endEvents: number[] = [];
 const onPlay = (e: Event) => events.push((e as CustomEvent<{ id: string }>).detail.id);
+const onPlayEnd = () => endEvents.push(1);
 
 beforeEach(() => {
   (window as any).ApiClient = { serverAddress: () => 'http://jf', accessToken: () => 't', getCurrentUserId: () => 'u', deviceId: () => 'dev1' };
   location.hash = '#/home';
   events.length = 0;
+  endEvents.length = 0;
   window.addEventListener('tide:play', onPlay);
+  window.addEventListener('tide:playend', onPlayEnd);
   vi.mocked(isCasting).mockReturnValue(false);
+  vi.mocked(isNativeVideoPlayer).mockReturnValue(false);
   vi.mocked(playStock).mockResolvedValue(true);
   vi.mocked(showRemote).mockClear();
   vi.mocked(playStock).mockClear();
 });
 afterEach(() => {
   window.removeEventListener('tide:play', onPlay);
+  window.removeEventListener('tide:playend', onPlayEnd);
   delete (window as any).ApiClient;
   vi.restoreAllMocks();
 });
@@ -90,4 +96,21 @@ test('a player that turns remote while the play starts still gets the remote pag
   await play('item1', 0);
   expect(events).toEqual(['item1']); // K1 went up (local at the time); the remote page's route change takes it down
   expect(showRemote).toHaveBeenCalledTimes(1);
+});
+
+test('native mobile player: no loading screen dispatched, playback still goes through stock manager', async () => {
+  route();
+  vi.mocked(isNativeVideoPlayer).mockReturnValue(true);
+  await play('item1', 0);
+  expect(playStock).toHaveBeenCalledWith({ ids: ['item1'], startPositionTicks: undefined, subtitleStreamIndex: undefined, audioStreamIndex: undefined });
+  expect(events).toEqual([]);
+  expect(showRemote).not.toHaveBeenCalled();
+});
+
+test('a player that resolves to a native video player dismisses the loading screen via tide:playend', async () => {
+  route();
+  vi.mocked(isNativeVideoPlayer).mockReturnValueOnce(false).mockReturnValue(true);
+  await play('item1', 0);
+  expect(events).toEqual(['item1']);
+  expect(endEvents).toHaveLength(1);
 });

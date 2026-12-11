@@ -1,7 +1,7 @@
 import { api, getSession, jfApiClient } from './client';
 import { ROUTES } from '../router/selectors';
 import { invalidate } from './cache';
-import { isCasting, playStock, showRemote } from './stockPlayback';
+import { isCasting, isNativeVideoPlayer, playStock, showRemote } from './stockPlayback';
 
 export function openDetails(id: string): void {
   location.hash = ROUTES.details(id).replace(/^#/, '');
@@ -47,7 +47,7 @@ async function playViaServer(id: string, ticks: number, opts: PlayOptions): Prom
  */
 export async function play(id: string, startPositionTicks?: number, opts: PlayOptions = {}): Promise<void> {
   invalidate();
-  if (!isCasting()) window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
+  if (!isCasting() && !isNativeVideoPlayer()) window.dispatchEvent(new CustomEvent('tide:play', { detail: { id } }));
   try {
     const ticks = startPositionTicks ?? (await resumeTicks(id));
     let started = false;
@@ -60,9 +60,11 @@ export async function play(id: string, startPositionTicks?: number, opts: PlayOp
       console.warn('[Tide] stock play failed, asking the server instead', e);
     }
     if (!started) await playViaServer(id, ticks, opts);
+    if (isNativeVideoPlayer()) window.dispatchEvent(new Event('tide:playend'));
     showRemoteIfCasting();
   } catch (e) {
     console.warn('[Tide] play failed, opening details', e);
+    window.dispatchEvent(new Event('tide:playend'));
     openDetails(id);
   }
 }

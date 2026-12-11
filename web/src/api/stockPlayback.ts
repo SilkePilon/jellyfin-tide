@@ -7,14 +7,20 @@
  * then `require`d: it is loaded at app start, so that returns the live instance. See
  * docs/superpowers/specs/2026-12-04-tide-cast-and-subtitle-picker-design.md.
  */
-export interface StockPlayer { isLocalPlayer?: boolean; name?: string }
+export interface StockPlayer {
+  id?: string;
+  name?: string;
+  isLocalPlayer?: boolean;
+  priority?: number;
+  canPlayMediaType?(t: string): boolean;
+}
 export interface StockPM {
   play(options: Record<string, unknown>): Promise<unknown> | unknown;
   getCurrentPlayer(): StockPlayer | null | undefined;
   isPlayingLocally(mediaTypes?: string[]): boolean;
   stop?(player?: unknown): unknown;
   currentItem?(player: unknown): unknown;
-  getPlayers?(): (StockPlayer & { canPlayMediaType?(t: string): boolean })[];
+  getPlayers?(): StockPlayer[];
 }
 export interface StockPlayOptions {
   ids: string[]; startPositionTicks?: number; subtitleStreamIndex?: number; audioStreamIndex?: number; mediaSourceId?: string; shuffle?: boolean;
@@ -66,6 +72,68 @@ export function resetStockPlayback(): void { cached = undefined; }
 /** True when the current player is a remote one (Chromecast, another session via "Play on"). */
 export function isCasting(): boolean {
   try { return findPlaybackManager()?.getCurrentPlayer()?.isLocalPlayer === false; } catch { return false; }
+}
+
+interface NativeBridge { isEnabled?: boolean | (() => unknown) }
+
+function readBridgeEnabled(b: unknown): boolean | null {
+  if (!b || typeof b !== 'object') return null;
+  const e = (b as NativeBridge).isEnabled;
+  if (typeof e === 'function') {
+    try { return !!(e as () => unknown)(); } catch { return null; }
+  }
+  return typeof e === 'boolean' ? e : null;
+}
+
+const WEB_OSD_ID = /^(htmlvideoplayer|mpvvideoplayer)$/i;
+const IGNORED_ID = /^(youtubeplayer)$/i;
+const NON_VIDEO_RE = /audio|photo|book|comic|pdf/i;
+
+/** True when a local video player plugin renders its own native UI instead of jellyfin-web's `#/video` OSD. */
+function isNativeLocalVideoPlayer(
+  p: StockPlayer | null | undefined,
+  nativeBridge: boolean | null,
+  externalBridge: boolean | null,
+): boolean {
+  if (!p || p.isLocalPlayer !== true) return false;
+  if (p.canPlayMediaType && !p.canPlayMediaType('Video')) return false;
+  const id = (p.id ?? '').trim();
+  const name = (p.name ?? '').trim();
+  if (!id && !name) return false;
+  // Android keeps its bridge objects on window even when the user chose the web player: honour isEnabled() === false.
+  if (nativeBridge === false && (/^(exoplayer|nativeplayer)$/i.test(id) || /exo\s*player|native\s*player/i.test(name))) return false;
+  if (externalBridge === false && (/^externalplayer$/i.test(id) || /external\s*player/i.test(name))) return false;
+  if (id) {
+    if (WEB_OSD_ID.test(id) || IGNORED_ID.test(id) || NON_VIDEO_RE.test(id)) return false;
+    return true;
+  }
+  if (/html\s*video|mpv|youtube/i.test(name) || NON_VIDEO_RE.test(name)) return false;
+  return true;
+}
+
+/**
+ * True when local video playback is handled by a native / external mobile app player (Android ExoPlayer or External
+ * player, iOS Native Video Player, etc.) rather than a player that opens `#/video` (HTML video or Desktop mpv).
+ * Those players render on top of the WebView without navigating to `#/video`, so Tide's player never mounts and
+ * Tide's loading screen would stay stuck behind them when the user goes back.
+ */
+export function isNativeVideoPlayer(): boolean {
+  if (isCasting()) return false;
+  let nativeBridge: boolean | null = null;
+  let externalBridge: boolean | null = null;
+  try {
+    const w = window as unknown as { NativePlayer?: unknown; ExternalPlayer?: unknown };
+    nativeBridge = readBridgeEnabled(w.NativePlayer);
+    externalBridge = readBridgeEnabled(w.ExternalPlayer);
+    if (nativeBridge === true || externalBridge === true) return true;
+  } catch { /* ignore */ }
+  try {
+    const pm = findPlaybackManager();
+    if (!pm) return false;
+    if (isNativeLocalVideoPlayer(pm.getCurrentPlayer(), nativeBridge, externalBridge)) return true;
+    const players = pm.getPlayers?.() ?? [];
+    return players.some((p) => p.canPlayMediaType?.('Video') === true && isNativeLocalVideoPlayer(p, nativeBridge, externalBridge));
+  } catch { return false; }
 }
 
 /** Play on the current player. Resolves false when the stock manager is not available. */

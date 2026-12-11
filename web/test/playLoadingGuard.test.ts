@@ -1,7 +1,7 @@
 import { initPlayLoading } from '../src/player/player';
-import { currentLocalVideo, isCasting, stopStock } from '../src/api/stockPlayback';
+import { currentLocalVideo, isCasting, isNativeVideoPlayer, stopStock } from '../src/api/stockPlayback';
 
-vi.mock('../src/api/stockPlayback', () => ({ isCasting: vi.fn(() => false), playStock: vi.fn(async () => true), showRemote: vi.fn(), currentLocalVideo: vi.fn(() => null), stopStock: vi.fn() }));
+vi.mock('../src/api/stockPlayback', () => ({ isCasting: vi.fn(() => false), isNativeVideoPlayer: vi.fn(() => false), playStock: vi.fn(async () => true), showRemote: vi.fn(), currentLocalVideo: vi.fn(() => null), stopStock: vi.fn() }));
 
 const shown = () => !!document.querySelector('.tide-ld.show');
 let stop: () => void = () => {};
@@ -17,6 +17,7 @@ beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
   vi.useFakeTimers();
   vi.mocked(isCasting).mockReturnValue(false);
+  vi.mocked(isNativeVideoPlayer).mockReturnValue(false);
   vi.mocked(currentLocalVideo).mockReturnValue(null);
   vi.mocked(stopStock).mockClear();
   stop = initPlayLoading({} as never);
@@ -137,4 +138,43 @@ test('switching to a cast target while K1 is up just hides it (no cancel watch)'
   await vi.advanceTimersByTimeAsync(2_000);
   expect(stopStock).not.toHaveBeenCalled();
   go('#/details?id=m');
+});
+
+test('no loading screen when playing on a native mobile / external player (Tide plays and stock play buttons)', () => {
+  vi.mocked(isNativeVideoPlayer).mockReturnValue(true);
+  window.dispatchEvent(new CustomEvent('tide:play', { detail: { id: 'm' } }));
+  expect(shown()).toBe(false);
+  const btn = document.createElement('button');
+  btn.className = 'btnPlay';
+  btn.dataset.id = 'm';
+  document.body.append(btn);
+  btn.click();
+  expect(shown()).toBe(false);
+  btn.remove();
+});
+
+test('tide:playend dismisses the loading screen when off #/video', () => {
+  window.dispatchEvent(new CustomEvent('tide:play', { detail: { id: 'm' } }));
+  expect(shown()).toBe(true);
+  window.dispatchEvent(new Event('tide:playend'));
+  expect(shown()).toBe(false);
+});
+
+test('returning to the WebView after a native player hid or blurred it drops K1 instead of getting stuck', () => {
+  window.dispatchEvent(new CustomEvent('tide:play', { detail: { id: 'm' } }));
+  expect(shown()).toBe(true);
+  const vis = vi.spyOn(document, 'visibilityState', 'get');
+  vis.mockReturnValue('hidden');
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(shown()).toBe(true);
+  vis.mockReturnValue('visible');
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(shown()).toBe(false);
+  vis.mockRestore();
+
+  window.dispatchEvent(new CustomEvent('tide:play', { detail: { id: 'm' } }));
+  expect(shown()).toBe(true);
+  window.dispatchEvent(new Event('blur'));
+  window.dispatchEvent(new Event('focus'));
+  expect(shown()).toBe(false);
 });
