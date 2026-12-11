@@ -1,4 +1,4 @@
-import { menuItem, openPopover } from '../src/ui/popover';
+import { menuItem, openPopover, placePopover } from '../src/ui/popover';
 import { openYouTubeModal } from '../src/ui/trailerModal';
 
 afterEach(() => { document.body.innerHTML = ''; document.body.className = ''; });
@@ -37,6 +37,39 @@ test('popover closes on outside pointerdown', () => {
   openPopover(anchor, c);
   document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
   expect(document.querySelector('.tide-pop')).toBeNull();
+});
+
+test('popover toggles closed on re-click of same anchor and supports Home/End/typeahead + viewport flip', () => {
+  const anchor = document.createElement('button');
+  document.body.append(anchor);
+  const make = () => {
+    const list = document.createElement('div');
+    list.append(menuItem('Alpha', null, () => {}), menuItem('Beta', null, () => {}), menuItem('Gamma', null, () => {}));
+    return list;
+  };
+  openPopover(anchor, make());
+  expect(document.querySelectorAll('.tide-pop')).toHaveLength(1);
+  // Re-opening on the same anchor toggles closed instead of stacking a second popover.
+  openPopover(anchor, make());
+  expect(document.querySelector('.tide-pop')).toBeNull();
+
+  // Keyboard Home / End / typeahead
+  openPopover(anchor, make());
+  const items = [...document.querySelectorAll<HTMLElement>('.tide-pop [role=menuitem]')];
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+  expect(document.activeElement).toBe(items[2]);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+  expect(document.activeElement).toBe(items[0]);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+  expect(document.activeElement).toBe(items[2]);
+
+  // Viewport flip above when anchor is near the bottom of the screen
+  const pop = document.querySelector<HTMLElement>('.tide-pop')!;
+  anchor.getBoundingClientRect = () => ({ top: 680, bottom: 710, left: 20, right: 120, width: 100, height: 30 } as DOMRect);
+  pop.getBoundingClientRect = () => ({ top: 0, bottom: 240, left: 0, right: 240, width: 240, height: 240 } as DOMRect);
+  placePopover(pop, anchor, 'left');
+  expect(pop.classList.contains('tide-pop-up')).toBe(true);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 });
 
 test('youtube modal embeds no-cookie autoplay and closes on Esc', () => {

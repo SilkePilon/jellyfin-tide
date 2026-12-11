@@ -31,11 +31,15 @@ test('episode page: still, kicker, back link, next strip, NOW VIEWING row, no si
   expect(un).toBeTypeOf('function');
   expect(host.querySelector('.tide-dh-still')).not.toBeNull();
   expect(host.querySelector('.tide-dh-poster')).toBeNull();
+  // Episode layout puts the text column on the left and the still + Next Episode in the right-hand media column.
+  const headerChildren = [...host.querySelector('.tide-dh.tide-dh-ep')!.children];
+  expect(headerChildren[0]!.classList.contains('tide-dh-col')).toBe(true);
+  expect(headerChildren[1]!.classList.contains('tide-dh-media')).toBe(true);
   expect(host.querySelector('.tide-dh-kick')?.textContent).toBe('SEASON 3 · EPISODE 1');
   expect(host.querySelector('.tide-dh-eptitle')?.textContent).toBe('Who Are You?');
   expect(host.querySelector('.tide-dh-back')?.getAttribute('href')).toBe('#/details?id=ser');
   expect(host.querySelector('.tide-dh-trailer')).toBeNull();
-  await vi.waitFor(() => expect(host.querySelector('.tide-nu-k')?.textContent).toBe('NEXT EPISODE · S3 E2'));
+  await vi.waitFor(() => expect(host.querySelector('.tide-dh-media .tide-nu-k')?.textContent).toBe('NEXT EPISODE · S3 E2'));
   await vi.waitFor(() => expect(host.querySelector('[data-id="e1"] .tide-wide-tag')?.textContent).toBe('NOW VIEWING'));
   expect(host.querySelector('.tide-eps h2')?.textContent).toBe('More from');
   expect(host.querySelector('.tide-ep-dd')?.textContent).toContain('Season 3');

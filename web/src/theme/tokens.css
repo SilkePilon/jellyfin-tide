@@ -3,7 +3,11 @@ body.tide {
   --tide-s1: #141416;
   --tide-s2: #1d1d20;
   --tide-s3: #2a2a2e;
+  --tide-s4: #3a3a3e;
+  --tide-surface-floating: #18181b;
   --tide-line: #2c2c2e;
+  --tide-border-subtle: rgba(255, 255, 255, .10);
+  --tide-border-hover: rgba(255, 255, 255, .20);
   --tide-tx: #f5f5f7;
   --tide-mu: #a1a1a6;
   --tide-di: #6e6e73;
@@ -13,7 +17,14 @@ body.tide {
   --tide-hdr: linear-gradient(90deg, #ffd60a, #ff9f0a);
   --tide-fav: #ff375f;
   --tide-ease: cubic-bezier(.2, .8, .2, 1);
+  --tide-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --tide-dur-fast: 140ms;
+  --tide-dur-med: 220ms;
   --tide-radius: 14px;
+  --tide-radius-pop: 16px;
+  --tide-radius-item: 10px;
+  --tide-shadow-pop: 0 20px 52px rgba(0, 0, 0, .72), 0 0 0 1px rgba(255, 255, 255, .10);
+  --tide-focus-ring: 0 0 0 2px #000, 0 0 0 4px #fff;
   --tide-gutter: 56px;
   --tide-font: 'Inter Variable', Inter, system-ui, sans-serif;
 }

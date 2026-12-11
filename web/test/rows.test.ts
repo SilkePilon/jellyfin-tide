@@ -37,13 +37,15 @@ test('every row id has a definition', () => {
   for (const id of visibleRows(prefs({ hidden: [] }))) expect(ROWS[id]).toBeDefined();
 });
 
-test('renderRow fetches and renders wide cards (no per-card quality requests)', async () => {
-  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ Items: [{ Id: 'a', Name: 'A', Type: 'Movie' }] })));
+test('renderRow fetches and renders poster cards for discovery rows and wide cards for action rows (no per-card quality requests)', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ Items: [{ Id: 'a', Name: 'A', Type: 'Movie' }] })));
   const { el } = renderRow(ROWS.latestMovies, { userId: 'u', prefs: prefs(), newDays: 14, genres: [] });
-  await vi.waitFor(() => expect(el.querySelectorAll('.tide-wide').length).toBe(1));
+  await vi.waitFor(() => expect(el.querySelectorAll('.tide-poster').length).toBe(1));
   expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('IncludeItemTypes=Movie'))).toBe(true);
   expect(fetchSpy.mock.calls.some(([u]) => String(u).includes('/Tide/Quality'))).toBe(false);
   expect(el.querySelector('.tide-row-chev-prev')).not.toBeNull();
+  const wide = renderRow(ROWS.favourites, { userId: 'u', prefs: prefs(), newDays: 14, genres: [] });
+  await vi.waitFor(() => expect(wide.el.querySelectorAll('.tide-wide').length).toBe(1));
 });
 
 test('renderRow hides itself when empty', async () => {
@@ -92,10 +94,10 @@ test('a row whose data is still cached renders its cards synchronously (no skele
   const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ Items: [{ Id: 'a', Name: 'A', Type: 'Movie' }] })));
   const ctx = { userId: 'u', prefs: prefs(), newDays: 14, genres: [] };
   const first = renderRow(ROWS.latestMovies, ctx);
-  await vi.waitFor(() => expect(first.el.querySelectorAll('.tide-wide').length).toBe(1));
+  await vi.waitFor(() => expect(first.el.querySelectorAll('.tide-poster').length).toBe(1));
   const calls = fetchSpy.mock.calls.length;
   const again = renderRow(ROWS.latestMovies, ctx);
-  expect(again.el.querySelectorAll('.tide-wide').length).toBe(1);
+  expect(again.el.querySelectorAll('.tide-poster').length).toBe(1);
   expect(again.el.querySelector('.tide-row-skeleton')).toBeNull();
   expect(fetchSpy.mock.calls.length).toBe(calls);
 });

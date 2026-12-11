@@ -8,30 +8,96 @@ body.tide-theme .MuiTypography-root, body.tide-theme .MuiButtonBase-root {
   font-family: var(--tide-font);
   -webkit-font-smoothing: antialiased;
 }
-body.tide-theme * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* Targeted backdrop-filter override (avoids expensive universal `*` selector matching during scroll). */
+body.tide-theme :is(.MuiAppBar-root, .MuiPaper-root, .MuiDrawer-paper, .MuiMenu-paper, .MuiPopover-paper, .MuiDialog-paper, .dialog, .actionSheet, .skinHeader, .videoOsdBottom) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 
 /* Surfaces: every Paper is solid (no translucency/gradients) */
 body.tide-theme .MuiPaper-root { background-color: var(--tide-s1); background-image: none; }
-/* Floating surfaces get border + radius */
+/* Floating surfaces: unified elevation, hairline border, crisp radius, fast enter */
 body.tide-theme .MuiDrawer-paper, body.tide-theme .MuiMenu-paper, body.tide-theme .MuiPopover-paper,
-body.tide-theme .MuiDialog-paper, body.tide-theme .dialog, body.tide-theme .actionSheet {
-  background: var(--tide-s1) !important;
+body.tide-theme .MuiAutocomplete-paper, body.tide-theme .MuiDialog-paper, body.tide-theme .dialog, body.tide-theme .actionSheet {
+  background: var(--tide-surface-floating) !important;
   background-image: none !important;
-  border: 1px solid var(--tide-line);
-  border-radius: var(--tide-radius);
+  border: 1px solid var(--tide-border-subtle);
+  border-radius: var(--tide-radius-pop);
+  box-shadow: var(--tide-shadow-pop);
+  color: var(--tide-tx);
+}
+body.tide-theme .MuiMenu-paper, body.tide-theme .MuiPopover-paper {
+  padding: 6px;
+}
+body.tide-theme .MuiMenu-list {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+body.tide-theme .MuiMenuItem-root, body.tide-theme .MuiListItemButton-root, body.tide-theme .actionSheetMenuItem {
+  border-radius: var(--tide-radius-item) !important;
+  padding: 9px 12px !important;
+  min-height: 38px;
+  color: var(--tide-tx);
+  font-size: 14.5px;
+  font-weight: 500;
+  transition: background-color var(--tide-dur-fast) var(--tide-ease-out), color var(--tide-dur-fast) var(--tide-ease-out);
+}
+body.tide-theme .MuiMenuItem-root:is(:hover, :focus-visible),
+body.tide-theme .MuiListItemButton-root:is(:hover, :focus-visible),
+body.tide-theme .actionSheetMenuItem:is(:hover, :focus-visible) {
+  background: var(--tide-s3) !important;
+  outline: none;
+}
+body.tide-theme .MuiMenuItem-root.Mui-selected,
+body.tide-theme .MuiListItemButton-root.Mui-selected {
+  background: #fff !important;
+  color: #000 !important;
+  font-weight: 600;
+}
+body.tide-theme .MuiMenuItem-root.Mui-selected :is(.MuiListItemIcon-root, .tide-ms, svg),
+body.tide-theme .MuiListItemButton-root.Mui-selected :is(.MuiListItemIcon-root, .tide-ms, svg) {
+  color: #000 !important;
+}
+body.tide-theme .MuiDivider-root {
+  border-color: var(--tide-border-subtle) !important;
+  margin: 4px 6px !important;
+}
+body.tide-theme .MuiTooltip-tooltip {
+  background: var(--tide-s3) !important;
+  color: #fff !important;
+  border: 1px solid var(--tide-border-subtle);
+  border-radius: 8px !important;
+  font: 600 12.5px var(--tide-font) !important;
+  padding: 6px 10px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55);
 }
 
-/* Buttons */
-body.tide-theme .MuiButton-root { border-radius: var(--tide-radius); text-transform: none; font-weight: 600; box-shadow: none; }
+/* Buttons & consistent accessible focus-visible rings */
+body.tide-theme .MuiButton-root { border-radius: var(--tide-radius); text-transform: none; font-weight: 600; box-shadow: none; transition: background-color var(--tide-dur-fast) var(--tide-ease-out), transform var(--tide-dur-fast) var(--tide-ease-out); }
 body.tide-theme .MuiButton-containedPrimary, body.tide-theme .button-submit { background: var(--tide-ac) !important; color: #000 !important; }
-body.tide-theme .MuiButton-containedSecondary, body.tide-theme .MuiButton-outlined { background: var(--tide-s3); color: var(--tide-tx); border-color: var(--tide-line); }
+body.tide-theme .MuiButton-containedSecondary, body.tide-theme .MuiButton-outlined { background: var(--tide-s3); color: var(--tide-tx); border-color: var(--tide-border-subtle); }
 body.tide-theme .MuiIconButton-root { border-radius: 50%; }
+body.tide :is(.tide-btn, .tide-ib, .tide-ep-dd, .tide-row-chev, .tide-sd-chip, .tide-sd-clear, .tide-cast-all, .tide-dh-back, .tide-pc-b, .tide-pc-p, .tide-pmset-back):focus-visible {
+  outline: none;
+  box-shadow: var(--tide-focus-ring);
+}
+body.tide .tide-btn { transition: background-color var(--tide-dur-fast) var(--tide-ease-out), transform var(--tide-dur-fast) var(--tide-ease-out), color var(--tide-dur-fast) var(--tide-ease-out); }
+body.tide .tide-btn:hover { background: var(--tide-s4); }
+body.tide .tide-btn-w:hover { background: #e5e5ea; }
+body.tide .tide-btn:active, body.tide .tide-ib:active { transform: scale(.97); }
+body.tide .tide-ib { transition: background-color var(--tide-dur-fast) var(--tide-ease-out), transform var(--tide-dur-fast) var(--tide-ease-out), color var(--tide-dur-fast) var(--tide-ease-out); }
+body.tide .tide-ib:hover { background: var(--tide-s4); }
+body.tide .tide-ib-w:hover { background: #e5e5ea; }
 
 /* Inputs */
 body.tide-theme .MuiOutlinedInput-root, body.tide-theme .MuiFilledInput-root, body.tide-theme .emby-input, body.tide-theme .emby-select {
   background: var(--tide-s2) !important; border-radius: 12px; color: var(--tide-tx);
+  transition: border-color var(--tide-dur-fast) var(--tide-ease-out), background-color var(--tide-dur-fast) var(--tide-ease-out);
 }
-body.tide-theme .MuiOutlinedInput-notchedOutline { border-color: var(--tide-line) !important; }
+body.tide-theme .MuiOutlinedInput-notchedOutline { border-color: var(--tide-border-subtle) !important; }
+body.tide-theme .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-color: #fff !important; border-width: 1.5px; }
 
 /* Progress / accents */
 body.tide-theme .MuiLinearProgress-bar, body.tide-theme .itemProgressBarForeground { background: #fff !important; }
@@ -101,14 +167,64 @@ body.tide-theme .detailRibbon { background-color: var(--tide-s1); }
 html.tide-is-scrolling body.tide :is(.tide-card, .tide-bento-tile, .tide-chipp, .tide-nu) { pointer-events: none; }
 
 /* ── Top bar F1 · C3 (desktop): two floating solid islands, icon-only libraries. The app bar's FIRST toolbar is
-   Stack (home + libraries) | Box (SyncPlay, Cast, Search) | Box (User Menu) on every page; library pages add a second
-   toolbar (title, count, sort) which keeps a plain solid strip. The actions box's fill reaches under the user box, so
-   actions + avatar read as one island. ── */
+   [optional Back button] | Stack (home + libraries) | Box (SyncPlay, Cast, Search) | Box (User Menu) on every page;
+   library pages add a second toolbar (title, count, sort). Full-bleed pages (Home, Details) keep the bar transparent
+   so the hero bleeds behind the islands; library / stock pages use a solid black bar so scrolling posters never peek
+   through the gap above the second toolbar. ── */
 @media (min-width: 700px) {
-  body.tide-theme .MuiAppBar-root,
-  body.tide-theme:is(.tide-on-home, .tide-on-details):not(.tide-scrolled) .MuiAppBar-root { background: transparent !important; padding-top: calc(12px + env(titlebar-area-height, 0px)) !important; pointer-events: none; }
-  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:not(:first-child) { pointer-events: auto; background: var(--tide-bg); }
+  body.tide-theme .MuiAppBar-root {
+    background: var(--tide-bg) !important;
+    padding-top: calc(12px + env(titlebar-area-height, 0px)) !important;
+    padding-bottom: 8px !important;
+    pointer-events: auto;
+  }
+  body.tide-theme:not(.tide-on-home):not(.tide-on-details).tide-scrolled .MuiAppBar-root {
+    border-bottom: 1px solid var(--tide-border-subtle);
+  }
+  body.tide-theme:is(.tide-on-home, .tide-on-details) .MuiAppBar-root,
+  body.tide-theme:is(.tide-on-home, .tide-on-details):not(.tide-scrolled) .MuiAppBar-root {
+    background: transparent !important;
+    padding-bottom: 0 !important;
+    pointer-events: none;
+  }
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:not(:first-child) {
+    pointer-events: auto;
+    background: var(--tide-bg);
+    min-height: 52px !important;
+    padding-top: 6px !important;
+    padding-bottom: 4px !important;
+  }
   body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child { position: relative; z-index: 2; min-height: 46px !important; padding: 0 28px !important; gap: 0; pointer-events: none; }
+  /* Every direct child of the top toolbar stays clickable (incl. Jellyfin Desktop's top-left Back button). */
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > * { pointer-events: auto; }
+  /* Standalone top-left Back / menu button outside the nav stack (direct button or first-child Box): matching 46px floating dark circle. */
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > :is(button, a, .MuiIconButton-root, .headerButton),
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > .MuiBox-root:first-child {
+    position: relative; z-index: 3; isolation: isolate; flex: 0 0 auto;
+    width: 46px !important; min-width: 46px !important; height: 46px !important;
+    margin: 0 10px 0 0 !important; padding: 0 !important; border-radius: 50% !important;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent !important; color: #fff !important;
+  }
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > :is(button, a, .MuiIconButton-root, .headerButton)::before,
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > .MuiBox-root:first-child::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: #141416;
+    box-shadow: 0 0 0 1px #2a2a2e, 0 14px 34px rgba(0,0,0,.5);
+    transition: opacity .35s var(--tide-ease), background-color var(--tide-dur-fast) var(--tide-ease-out);
+  }
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > :is(button, a, .MuiIconButton-root, .headerButton):is(:hover, :focus-visible),
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > .MuiBox-root:first-child:is(:hover, :focus-within) {
+    background: transparent !important;
+  }
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > :is(button, a, .MuiIconButton-root, .headerButton):is(:hover, :focus-visible)::before,
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > .MuiBox-root:first-child:is(:hover, :focus-within)::before {
+    background: var(--tide-s3); opacity: 1;
+  }
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > :is(button, a, .MuiIconButton-root, .headerButton) :is(.tide-ms, .material-icons, svg:not(.tide-icon-hidden)),
+  body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > .MuiBox-root:first-child :is(.tide-ms, .material-icons, svg:not(.tide-icon-hidden)) {
+    font-size: 20px !important; width: 20px; height: 20px; line-height: 20px;
+  }
+
   body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > :is(.MuiStack-root, .MuiBox-root) { pointer-events: auto; position: relative; isolation: isolate; height: 46px; padding: 0 5px; gap: 2px !important; align-items: center; }
   body.tide-theme .MuiAppBar-root > .MuiToolbar-root:first-child > .MuiStack-root { border-radius: 23px; }
   /* Stock lets the actions box grow to push it right: it must hug its buttons, or its fill spans the bar. */

@@ -23,13 +23,22 @@ export function createScroller(trackClass: string): Scroller {
   prev.addEventListener('click', () => page(-1));
   next.addEventListener('click', () => page(1));
 
+  let prevCan = false;
+  let nextCan = false;
+  let syncFrame = 0;
   const sync = () => {
     const max = track.scrollWidth - track.clientWidth;
-    el.classList.toggle('can-prev', track.scrollLeft > 2);
-    el.classList.toggle('can-next', track.scrollLeft < max - 2);
+    const p = track.scrollLeft > 2;
+    const n = track.scrollLeft < max - 2;
+    if (p !== prevCan) { prevCan = p; el.classList.toggle('can-prev', p); }
+    if (n !== nextCan) { nextCan = n; el.classList.toggle('can-next', n); }
   };
-  track.addEventListener('scroll', sync, { passive: true });
-  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(sync) : null;
+  const syncSoon = () => {
+    if (syncFrame) return;
+    syncFrame = requestAnimationFrame(() => { syncFrame = 0; sync(); });
+  };
+  track.addEventListener('scroll', syncSoon, { passive: true });
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(syncSoon) : null;
   ro?.observe(track);
 
   // Mouse drag-to-scroll. Touch and pens keep native scrolling.
@@ -88,5 +97,5 @@ export function createScroller(trackClass: string): Scroller {
     if (span) a.to(revealTarget(a.target() ?? track.scrollLeft, view, span, max), PAGE_MS);
   });
 
-  return { el, track, sync, dispose: () => ro?.disconnect() };
+  return { el, track, sync, dispose: () => { if (syncFrame) cancelAnimationFrame(syncFrame); ro?.disconnect(); } };
 }

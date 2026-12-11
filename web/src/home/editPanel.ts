@@ -60,7 +60,7 @@ export function openEditPanel(prefs: UserPrefs, genres: string[], onSave: (p: Us
   };
   const inRange = (n: number) => Number.isInteger(n) && n >= 0 && n < order.length;
 
-  function render(): void {
+  function render(restore?: { id: string; dir: 'up' | 'down' }): void {
     list.replaceChildren(...order.map((id, i) => {
       const label = labelFor(id, prefs);
       const toggle = h('input', { type: 'checkbox', 'aria-label': `Show ${label}` }) as HTMLInputElement;
@@ -74,16 +74,26 @@ export function openEditPanel(prefs: UserPrefs, genres: string[], onSave: (p: Us
             return s;
           })()
         : null;
+      const upBtn = h('button', {
+        class: 'tide-ib tide-edit-mv', type: 'button', 'data-mv': `${id}:up`,
+        'aria-label': `Move ${label} up`, disabled: i === 0,
+        onclick: () => { if (i > 0) { order = moveRow(order, i, i - 1); render({ id, dir: 'up' }); } },
+      }, icon('arrow_upward')) as HTMLButtonElement;
+      const dnBtn = h('button', {
+        class: 'tide-ib tide-edit-mv', type: 'button', 'data-mv': `${id}:down`,
+        'aria-label': `Move ${label} down`, disabled: i === order.length - 1,
+        onclick: () => { if (i < order.length - 1) { order = moveRow(order, i, i + 1); render({ id, dir: 'down' }); } },
+      }, icon('arrow_downward')) as HTMLButtonElement;
       const li = h('li', { class: 'tide-edit-item', draggable: 'true', 'data-i': i },
         icon('drag_indicator', 'tide-edit-handle'), h('span', { class: 'tide-edit-label' }, label), genreSel,
-        h('button', { class: 'tide-ib', 'aria-label': `Move ${label} up`, onclick: () => { if (i > 0) { order = moveRow(order, i, i - 1); render(); } } }, icon('arrow_upward')),
-        h('button', { class: 'tide-ib', 'aria-label': `Move ${label} down`, onclick: () => { if (i < order.length - 1) { order = moveRow(order, i, i + 1); render(); } } }, icon('arrow_downward')),
-        h('label', { class: 'tide-switch' }, toggle, h('span')));
+        upBtn, dnBtn,
+        h('label', { class: 'tide-switch' }, toggle, h('span', { class: 'tide-switch-track', 'aria-hidden': 'true' }, h('i', {}))));
       li.addEventListener('dragstart', (e) => {
         dragFrom = i;
+        li.classList.add('dragging');
         if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
       });
-      li.addEventListener('dragend', () => { dragFrom = null; });
+      li.addEventListener('dragend', () => { dragFrom = null; li.classList.remove('dragging'); });
       li.addEventListener('dragover', (e) => e.preventDefault());
       li.addEventListener('drop', (e) => {
         e.preventDefault();
@@ -93,6 +103,11 @@ export function openEditPanel(prefs: UserPrefs, genres: string[], onSave: (p: Us
       });
       return li;
     }));
+    if (restore) {
+      const btn = list.querySelector<HTMLButtonElement>(`[data-mv="${restore.id}:${restore.dir}"]`);
+      if (btn && !btn.disabled) btn.focus();
+      else list.querySelector<HTMLButtonElement>(`[data-mv="${restore.id}:${restore.dir === 'up' ? 'down' : 'up'}"]`)?.focus();
+    }
   }
 
   const panel = h('aside', { class: 'tide-edit-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit home' },

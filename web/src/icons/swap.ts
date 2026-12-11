@@ -69,16 +69,16 @@ export function swapIcons(root: ParentNode): void {
   });
 }
 
-/** Tide's own UI never contains stock icons: mutations inside it are skipped. */
-const TIDE_ROOTS = '.tide-home, .tide-details, .tide-player, .tide-ld, .tide-tabbar';
+/** Tide's own UI never contains stock icons: mutations inside it are skipped before queuing. */
+const TIDE_ROOTS = '.tide-home, .tide-details, .tide-player, .tide-ld, .tide-tabbar, .tide-sd-wrap, .tide-pop, .tide-edit-overlay, .tide-sw, .tide-lg';
 /** Above this many changed subtrees in one frame, one document pass is cheaper than many subtree scans. */
 const MAX_ROOTS = 40;
 
 export function initIcons(cfg: ClientConfig): void {
   if (!cfg.enableIcons) return;
   swapIcons(document);
-  // Only re-scan the subtrees that changed (the parent of added/removed nodes, or a re-pointed svg's parent), once
-  // per frame. A full-document scan on every mutation frame is costly on big stock pages (library grids).
+  // Only re-scan stock subtrees that changed (skipping Tide's own DOM immediately so lazy home rows never
+  // inflate the queue or trip the full-document fallback during scrolling).
   let pending = new Set<Element>();
   let all = false;
   let scheduled = false;
@@ -94,10 +94,15 @@ export function initIcons(cfg: ClientConfig): void {
     for (const r of live) if (!live.some((o) => o !== r && o.contains(r))) swapIcons(r);
   };
   new MutationObserver((muts) => {
+    let changed = false;
     for (const m of muts) {
       const root = m.type === 'attributes' ? (m.target as Element).parentElement : m.target as Element;
-      if (root) pending.add(root);
+      if (!root || root.closest?.(TIDE_ROOTS)) continue;
+      if (m.type === 'childList' && m.addedNodes.length === 1 && (m.addedNodes[0] as Element).matches?.(TIDE_ROOTS)) continue;
+      pending.add(root);
+      changed = true;
     }
+    if (!changed) return;
     if (pending.size > MAX_ROOTS) all = true;
     if (scheduled) return;
     scheduled = true;

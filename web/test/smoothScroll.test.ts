@@ -45,21 +45,15 @@ test('nearest scrollable ancestor that can move; passes through at limits', () =
   expect(scrollTarget(leaf, 'y', -1)).toBe(inner);
 });
 
-test('a notch eases the page over several frames and lands one notch further', () => {
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] });
+test('initSmoothScroll leaves wheel scrolling on the native browser compositor (no wheel hijacking)', () => {
   const el = scroller();
   const leaf = document.createElement('p');
   el.append(leaf);
   const stop = initSmoothScroll(cfg);
+  expect(document.documentElement.classList.contains('tide-smooth')).toBe(false);
   const e = wheel({ deltaY: 100 });
   leaf.dispatchEvent(e);
-  expect(e.defaultPrevented).toBe(true);
-  vi.advanceTimersByTime(48);
-  expect(el.scrollTop).toBeGreaterThan(0);
-  expect(el.scrollTop).toBeLessThan(100);
-  leaf.dispatchEvent(wheel({ deltaY: 100 })); // accumulates
-  vi.advanceTimersByTime(600);
-  expect(el.scrollTop).toBe(200);
+  expect(e.defaultPrevented).toBe(false);
   stop();
 });
 
@@ -103,8 +97,7 @@ test('off under reduced motion and when the setting is off', () => {
   stop2();
 });
 
-test('shift+wheel over a Tide row eases the row horizontally', () => {
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout'] });
+test('shift+wheel over a Tide row stays native (no non-passive window listener)', () => {
   const track = document.createElement('div');
   track.className = 'tide-row-track';
   track.style.overflowX = 'auto';
@@ -114,9 +107,7 @@ test('shift+wheel over a Tide row eases the row horizontally', () => {
   const stop = initSmoothScroll(cfg);
   const e = wheel({ deltaY: 100, shiftKey: true });
   track.dispatchEvent(e);
-  expect(e.defaultPrevented).toBe(true);
-  vi.advanceTimersByTime(600);
-  expect(track.scrollLeft).toBe(100);
+  expect(e.defaultPrevented).toBe(false);
   stop();
 });
 

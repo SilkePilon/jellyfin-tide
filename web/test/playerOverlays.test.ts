@@ -104,3 +104,20 @@ test('paused screen: repeated arm while still paused (buffer/position updates) d
   vi.advanceTimersByTime(PAUSE_MS * 2);
   expect(pz.isOn()).toBe(false);
 });
+
+test('paused screen always exposes a Back button that exits without resuming', () => {
+  const host = document.createElement('div');
+  const onBack = vi.fn();
+  const pz = createPausedScreen(host, onBack);
+  host.append(pz.el);
+  const rootClick = vi.fn();
+  host.addEventListener('click', rootClick);
+  // Present even before setItem resolves, and preserved afterwards.
+  pz.el.querySelector<HTMLButtonElement>('[data-pz-back]')!.click();
+  expect(onBack).toHaveBeenCalledTimes(1);
+  expect(rootClick).not.toHaveBeenCalled();
+  pz.setItem({ posterId: 's', logoId: 's', line: 'Movie', meta: '2026', overview: '', next: null }, () => {});
+  pz.el.querySelector<HTMLButtonElement>('[data-pz-back]')!.click();
+  expect(onBack).toHaveBeenCalledTimes(2);
+  expect(rootClick).not.toHaveBeenCalled();
+});

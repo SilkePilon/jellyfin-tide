@@ -7,7 +7,7 @@
  * Layout-driven scrolls (a row re-snapping because a hovered card grew) must not: that would drop the hover,
  * shrink the card, re-snap again and loop (seen as a flickering card at the row edge).
  */
-export const SCROLL_IDLE_MS = 180;
+export const SCROLL_IDLE_MS = 140;
 /** A scroll counts as user-driven when it happens this soon after input (covers the 650 ms chevron glide). */
 export const INPUT_WINDOW_MS = 900;
 
@@ -15,12 +15,16 @@ export function initScrollingState(now: () => number = () => performance.now()):
   const root = document.documentElement;
   let t: ReturnType<typeof setTimeout> | undefined;
   let lastInput = -Infinity;
+  let active = false;
   const onInput = () => { lastInput = now(); };
   const onScroll = () => {
     if (now() - lastInput > INPUT_WINDOW_MS) return;
-    if (!root.classList.contains('tide-is-scrolling')) root.classList.add('tide-is-scrolling');
+    if (!active) {
+      active = true;
+      root.classList.add('tide-is-scrolling');
+    }
     if (t !== undefined) clearTimeout(t);
-    t = setTimeout(() => { t = undefined; root.classList.remove('tide-is-scrolling'); }, SCROLL_IDLE_MS);
+    t = setTimeout(() => { t = undefined; active = false; root.classList.remove('tide-is-scrolling'); }, SCROLL_IDLE_MS);
   };
   const inputs = ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'] as const;
   inputs.forEach((e) => document.addEventListener(e, onInput, { capture: true, passive: true }));

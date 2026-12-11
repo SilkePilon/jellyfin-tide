@@ -66,9 +66,45 @@ export function registerTakeover(t: Takeover): void {
   if (!extra.some((x) => x.id === t.id)) extra.push(t);
 }
 
+const TIDE_OWN = '.tide-home, .tide-details, .tide-player, .tide-ld, .tide-tabbar, .tide-sd-wrap, .tide-pop, .tide-edit-overlay, .tide-sw, .tide-lg';
+
+/** Single shared body observer across all takeovers, ignoring mutations inside Tide's own UI and body class toggles. */
+const domListeners = new Set<() => void>();
+let sharedObs: MutationObserver | null = null;
+
+function isRelevantMutation(m: MutationRecord): boolean {
+  const t = m.target;
+  if (!(t instanceof Element)) return false;
+  if (m.type === 'attributes') {
+    // Only care about `.hide` / view-visibility class changes on stock page hosts, never body/html or Tide elements.
+    if (t === document.body || t === document.documentElement || t.closest(TIDE_OWN)) return false;
+    return t.classList.contains('page') || t.id === 'indexPage' || t.id === 'itemDetailPage' || t.id === 'videoOsdPage' || t.matches('#host');
+  }
+  if (t.closest(TIDE_OWN)) return false;
+  return true;
+}
+
+function subscribeDom(cb: () => void): () => void {
+  domListeners.add(cb);
+  if (!sharedObs) {
+    sharedObs = new MutationObserver((muts) => {
+      if (!muts.some(isRelevantMutation)) return;
+      domListeners.forEach((fn) => fn());
+    });
+    sharedObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+  return () => {
+    domListeners.delete(cb);
+    if (!domListeners.size && sharedObs) {
+      sharedObs.disconnect();
+      sharedObs = null;
+    }
+  };
+}
+
 /**
  * Mounts a takeover whenever its route is active. jellyfin-web 12.4 removes / recreates / caches page hosts, so the
- * host is re-queried on every visit and a body MutationObserver remounts when our root is detached. A host whose
+ * host is re-queried on every visit and a shared MutationObserver remounts when our root is detached. A host whose
  * mount threw is never retried (a recreated host is a new element and gets a fresh attempt); a declined host + key
  * is skipped until the key or host changes.
  */
@@ -166,14 +202,13 @@ export function initTakeover(t: Takeover, cfg: ClientConfig): () => void {
   }
 
   const unsubscribe = onLocationChange(() => void sync());
-  const obs = new MutationObserver(() => schedule());
-  obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  const stopDom = subscribeDom(schedule);
   void sync();
 
   return () => {
     disposed = true;
     unCloak();
-    obs.disconnect();
+    stopDom();
     unsubscribe();
     teardown();
   };

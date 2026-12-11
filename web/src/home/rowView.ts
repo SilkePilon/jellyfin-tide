@@ -1,15 +1,19 @@
 import { h, icon } from '../ui/dom';
 import { cached, HOME_TTL, peek } from '../api/cache';
-import { squareCard, wideCard } from '../ui/cards';
+import { posterCard, squareCard, wideCard } from '../ui/cards';
 import { createScroller } from './scroller';
-import { renderBento } from './sections';
+import { renderBento, renderSpotlight } from './sections';
 import type { RowContext, RowDef } from './rows';
 import type { JfItem } from '../types';
 
-function card(def: RowDef, item: JfItem): HTMLElement {
+function card(def: RowDef, item: JfItem, ctx: RowContext): HTMLElement {
+  if (def.kind === 'poster') return posterCard(item, { newDays: ctx.newDays });
   if (def.kind === 'square') return squareCard(item);
   if (def.kind === 'round') return squareCard(item, true);
-  return wideCard(item);
+  return wideCard(item, {
+    newDays: ctx.newDays,
+    context: def.id === 'continue' || def.id === 'nextUp',
+  });
 }
 
 export interface RenderedRow { el: HTMLElement; dispose(): void }
@@ -17,13 +21,14 @@ export interface RenderedRow { el: HTMLElement; dispose(): void }
 /** Renders a lazy section. `dispose` disconnects its observers (call before rebuilding / on unmount). */
 export function renderRow(def: RowDef, ctx: RowContext): RenderedRow {
   if (def.id === 'newThisWeek') return renderBento(def, ctx);
+  if (def.id === 'spotlight') return renderSpotlight(def, ctx);
 
   const titleText = def.title(ctx);
   const scroller = createScroller(`tide-row-${def.kind}`);
   const { track } = scroller;
   const header = h('div', { class: 'tide-row-head' },
     def.link ? h('a', { class: 'tide-row-title', href: def.link }, titleText, icon('chevron_right')) : h('h2', { class: 'tide-row-title' }, titleText));
-  const section = h('section', { class: 'tide-row', 'data-row': def.id }, header, scroller.el);
+  const section = h('section', { class: `tide-row tide-row-kind-${def.kind}`, 'data-row': def.id }, header, scroller.el);
   if (!titleText) section.hidden = true;
   let disposed = false;
 
@@ -35,11 +40,12 @@ export function renderRow(def: RowDef, ctx: RowContext): RenderedRow {
       return;
     }
     section.hidden = false;
-    track.replaceChildren(...list.map((i) => card(def, i)));
+    track.replaceChildren(...list.map((i) => card(def, i, ctx)));
     scroller.sync();
   };
   const load = async () => {
-    track.replaceChildren(h('div', { class: 'tide-row-skeleton' }));
+    const skCls = def.kind === 'poster' ? 'tide-row-skeleton tide-row-skeleton-poster' : 'tide-row-skeleton';
+    track.replaceChildren(h('div', { class: skCls }));
     try {
       const list = await cached(key, HOME_TTL, () => def.fetch(ctx));
       if (disposed) return;

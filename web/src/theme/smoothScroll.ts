@@ -1,9 +1,7 @@
-import { animator, reducedMotion } from '../ui/scrollAnim';
 import type { ClientConfig } from '../types';
 
-export const WHEEL_MS = 450;
+export const WHEEL_MS = 320;
 const LINE_PX = 40;
-const NATIVE = 'input[type=range], select, textarea, video, [data-tide-native-scroll], .videoPlayerContainer, .MuiSlider-root, [role=slider]';
 
 /** Discrete mouse-wheel notch (lines/pages, or a whole-pixel delta ≥ 50). Trackpads send small/fractional deltas. */
 export function isMouseNotch(e: WheelEvent): boolean {
@@ -43,30 +41,11 @@ export function scrollTarget(start: Element | null, axis: 'x' | 'y', dir: number
   return root && canScroll(root, axis, dir) ? root : null;
 }
 
-export function initSmoothScroll(cfg: ClientConfig): () => void {
-  if (cfg.enableSmoothScroll === false || reducedMotion()) return () => {};
-  document.documentElement.classList.add('tide-smooth');
-  const onWheel = (e: WheelEvent) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || !isMouseNotch(e)) return;
-    const t = e.target instanceof Element ? e.target : null;
-    if (!t || t.closest(NATIVE)) return;
-    const row = t.closest('.tide-row-track');
-    const horizontal = !!row && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY));
-    const axis = horizontal || e.shiftKey ? 'x' : 'y';
-    const start = horizontal ? row : t;
-    const probe = axis === 'y' ? e.deltaY : (e.deltaX || e.deltaY);
-    const el = scrollTarget(start, axis, Math.sign(probe));
-    if (!el) return;
-    e.preventDefault();
-    const a = animator(el, axis);
-    const base = a.target() ?? (axis === 'y' ? el.scrollTop : el.scrollLeft);
-    a.to(base + wheelPixels(e, el, axis), WHEEL_MS);
-  };
-  // Window-level, non-passive, in the bubble phase: components that handle the wheel themselves and call
-  // preventDefault (sliders, the player) win.
-  window.addEventListener('wheel', onWheel, { passive: false });
-  return () => {
-    window.removeEventListener('wheel', onWheel);
-    document.documentElement.classList.remove('tide-smooth');
-  };
+/**
+ * Native browser scrolling runs on the compositor thread without blocking on JS wheel handlers.
+ * Kept as a no-op entry point for backwards compatibility with older configs/callers.
+ */
+export function initSmoothScroll(_cfg: ClientConfig): () => void {
+  document.documentElement.classList.remove('tide-smooth');
+  return () => {};
 }

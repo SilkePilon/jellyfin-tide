@@ -31,15 +31,31 @@ export function readSheet(sheet: Element): StockOption[] {
 }
 
 function waitFor<T>(find: () => T | null | undefined, timeoutMs: number): Promise<T> {
+  const immediate = find();
+  if (immediate) return Promise.resolve(immediate);
   return new Promise((resolve, reject) => {
-    const t0 = Date.now();
-    const tick = () => {
-      const v = find();
-      if (v) { resolve(v); return; }
-      if (Date.now() - t0 > timeoutMs) { reject(new Error('stock sheet timeout')); return; }
-      setTimeout(tick, 25);
+    let settled = false;
+    const done = (ok: boolean, v?: T) => {
+      if (settled) return;
+      settled = true;
+      obs?.disconnect();
+      clearTimeout(timer);
+      if (ok) resolve(v as T);
+      else reject(new Error('stock sheet timeout'));
     };
-    tick();
+    const check = () => {
+      const v = find();
+      if (v) done(true, v);
+    };
+    const obs = typeof MutationObserver === 'function'
+      ? new MutationObserver(check)
+      : null;
+    obs?.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    const timer = setTimeout(() => {
+      const v = find();
+      if (v) done(true, v);
+      else done(false);
+    }, timeoutMs);
   });
 }
 

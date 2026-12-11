@@ -190,8 +190,12 @@ export function createHero(items: HeroItem[], cfg: ClientConfig, onChange?: (ite
     ytLoading = null;
   };
 
-  /** `.tide-hero-playing` on the hero while the active slide shows a trailer (phone shows the mute button only then). */
-  const syncPlaying = () => el.classList.toggle('tide-hero-playing', cur >= 0 && slides[cur]!.classList.contains('vidon'));
+  /** `.tide-hero-playing` on the hero while the active slide shows a trailer (and `.tide-vidplay` on `.tide-home` so ambient fades without `:has()`). */
+  const syncPlaying = () => {
+    const active = cur >= 0 ? slides[cur]! : null;
+    el.classList.toggle('tide-hero-playing', !!active?.classList.contains('vidon'));
+    el.closest('.tide-home')?.classList.toggle('tide-vidplay', !!(active?.classList.contains('on') && active.classList.contains('vidplay')));
+  };
 
   /**
    * `vidplay`: the trailer is really playing (backdrop hidden, video shown); the first reveal also sets `vidon` (logo and
@@ -204,7 +208,7 @@ export function createHero(items: HeroItem[], cfg: ClientConfig, onChange?: (ite
     if (playOffTimer !== undefined) { clearTimeout(playOffTimer); playOffTimer = undefined; }
     if (!on) {
       if (revealTimer !== undefined) { clearTimeout(revealTimer); revealTimer = undefined; }
-      playOffTimer = setTimeout(() => { playOffTimer = undefined; s.classList.remove('vidplay'); }, 300);
+      playOffTimer = setTimeout(() => { playOffTimer = undefined; s.classList.remove('vidplay'); syncPlaying(); }, 300);
       return;
     }
     if (s.classList.contains('vidplay') || revealTimer !== undefined) return;
@@ -217,6 +221,7 @@ export function createHero(items: HeroItem[], cfg: ClientConfig, onChange?: (ite
     if (silentTimer !== undefined) { clearTimeout(silentTimer); silentTimer = undefined; }
     if (revealTimer !== undefined) { clearTimeout(revealTimer); revealTimer = undefined; }
     s.classList.remove('vidplay');
+    syncPlaying();
   }
 
   function stopVideo(s: HTMLElement): void {

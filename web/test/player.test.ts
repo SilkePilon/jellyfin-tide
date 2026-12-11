@@ -74,6 +74,11 @@ test('paused screen stays up on mouse move and leaves only when playback resumes
   root.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }));
   await vi.advanceTimersByTimeAsync(100);
   expect(root.classList.contains('tide-pz-on')).toBe(true);
+  // Clicking the paused screen's Back button exits playback without resuming.
+  const backSpy = vi.spyOn(history, 'back').mockImplementation(() => {});
+  root.querySelector<HTMLButtonElement>('[data-pz-back]')!.click();
+  expect(backSpy).toHaveBeenCalledTimes(1);
+  expect(toggle).not.toHaveBeenCalled();
   root.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(toggle).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(100);

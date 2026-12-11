@@ -151,7 +151,24 @@ export function createSubtitlesMenu(d: SubtitlesDeps): SubtitlesMenu {
 
   input.addEventListener('input', () => { state = 'idle'; results = []; dl.clear(); colFile = false; colOnline = false; renderBody(); });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && d.online() && input.value.trim()) { e.preventDefault(); void searchOnline(); }
+    if (e.key === 'Enter' && d.online() && input.value.trim()) { e.preventDefault(); void searchOnline(); return; }
+    if (e.key === 'ArrowDown') {
+      const first = body.querySelector<HTMLElement>('.tide-pm-opt');
+      if (first) { e.preventDefault(); first.focus(); }
+    }
+  });
+  menu.el.addEventListener('keydown', (e) => {
+    if (e.target === input) return;
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const opts = [...body.querySelectorAll<HTMLElement>('.tide-pm-opt')];
+    if (!opts.length) return;
+    e.preventDefault();
+    const cur = opts.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Home') { opts[0]!.focus(); return; }
+    if (e.key === 'End') { opts[opts.length - 1]!.focus(); return; }
+    if (e.key === 'ArrowUp' && cur <= 0) { input.focus(); return; }
+    const next = opts[(cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length];
+    next?.focus();
   });
   clear.addEventListener('click', () => { input.value = ''; input.dispatchEvent(new Event('input')); input.focus(); });
   menu.el.addEventListener('click', (e) => {

@@ -91,6 +91,16 @@ public sealed partial class HeroService
         var topRated = Query(user, new[] { BaseItemKind.Movie, BaseItemKind.Series }, ItemSortBy.CommunityRating, 30, false)
             .Select(i => Candidate(i, HeroReason.TopRated)).ToList();
 
+        // Gently rotate the top-rated discovery pool per calendar day so the hero stays fresh across days.
+        if (topRated.Count > 2)
+        {
+            var shift = (int)((uint)HashCode.Combine(DateTime.UtcNow.Year, DateTime.UtcNow.DayOfYear, user.Id) % (uint)topRated.Count);
+            if (shift > 0)
+            {
+                topRated = topRated.Skip(shift).Concat(topRated.Take(shift)).ToList();
+            }
+        }
+
         return HeroSelector.Select(personal, newest, topRated, size)
             .Select(c => ToDto(c, user))
             .Where(d => d is not null)

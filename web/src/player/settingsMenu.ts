@@ -42,6 +42,7 @@ export function createSettingsMenu(d: SettingsDeps): SettingsMenu {
   let failed = false;
   let drilled: string | null = null;
   let gen = 0;
+  let lastCount = -1;
 
   const opt = (attrs: Attrs, iconName: string | null, label: string, small: string, right: Node[], on = false) =>
     h('button', { class: `tide-pm-opt${on ? ' on' : ''}`, type: 'button', ...attrs },
@@ -55,7 +56,9 @@ export function createSettingsMenu(d: SettingsDeps): SettingsMenu {
     return t ? [t.label, t.sub.split(' · ').pop()].filter(Boolean).join(' · ') : '';
   };
   /** The box keeps the main list's height; submenus scroll inside it (transform-only slide). */
-  const measure = () => {
+  const measure = (count: number) => {
+    if (count === lastCount) return;
+    lastCount = count;
     main.style.position = 'static';
     const hgt = main.offsetHeight;
     main.style.position = '';
@@ -75,7 +78,7 @@ export function createSettingsMenu(d: SettingsDeps): SettingsMenu {
     }
     if (failed) items.push(opt({ 'data-stock': '' }, 'open_in_new', 'Open default menu', '', []));
     mainList.replaceChildren(...items);
-    measure();
+    measure(items.length);
   };
   const refresh = async () => {
     const g = ++gen;
@@ -118,6 +121,20 @@ export function createSettingsMenu(d: SettingsDeps): SettingsMenu {
       renderMain();
     }
   };
+
+  menu.el.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' && drilled) { e.preventDefault(); back(); mainList.querySelector<HTMLElement>('.tide-pm-opt')?.focus(); return; }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const container = drilled ? subList : mainList;
+    const opts = [...container.querySelectorAll<HTMLElement>('.tide-pm-opt')];
+    if (!opts.length) return;
+    e.preventDefault();
+    const cur = opts.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Home') { opts[0]!.focus(); return; }
+    if (e.key === 'End') { opts[opts.length - 1]!.focus(); return; }
+    const next = opts[(cur + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length];
+    next?.focus();
+  });
 
   menu.el.addEventListener('click', (e) => {
     const t = (e.target as Element).closest<HTMLElement>('[data-go], [data-pick], [data-toggle], [data-stock], .tide-pmset-back');

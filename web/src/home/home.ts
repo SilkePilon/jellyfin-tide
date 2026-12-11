@@ -10,6 +10,7 @@ import { restoreScroll, savedHomeScroll, trackHomeScroll } from './scrollMemory'
 import { SELECTORS } from '../router/selectors';
 import { pickGenres, renderRow, ROWS, visibleRows } from './rows';
 import type { RowContext } from './rows';
+import { dailyRng, rotateHero } from './freshness';
 import type { ClientConfig, HomeResponse, JfItem, UserPrefs } from '../types';
 import { defaultPrefs } from '../types';
 
@@ -94,19 +95,37 @@ export async function mountHome(host: HTMLElement, cfg: ClientConfig): Promise<(
     };
     settleFrame = requestAnimationFrame(tick);
   };
-  // Whatever pushes the page down changes size: the app bar, the host's ancestors and their preceding siblings.
-  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => settle()) : null;
+  // Whatever pushes the page down changes size: the app bar, preceding siblings, or a width change on host/ancestors.
+  // Crucially, ignore vertical-only height changes on the host and its ancestors so lazy rows loading during scroll
+  // never trigger a full-page reflow loop.
+  const ancestorWidths = new WeakMap<Element, number>();
+  const ancestors = new Set<Element>();
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => {
+    let shouldSettle = false;
+    for (const entry of entries) {
+      if (ancestors.has(entry.target)) {
+        const w = Math.round(entry.contentRect.width);
+        const prev = ancestorWidths.get(entry.target);
+        ancestorWidths.set(entry.target, w);
+        if (prev !== undefined && prev !== w) shouldSettle = true;
+      } else {
+        shouldSettle = true;
+      }
+    }
+    if (shouldSettle) settle();
+  }) : null;
   if (ro) {
     const watched = new Set<Element>();
     const bar = document.querySelector(SELECTORS.appBar);
     if (bar) watched.add(bar);
     for (let el: Element | null = host; el && el !== document.body; el = el.parentElement) {
+      ancestors.add(el);
       watched.add(el);
       for (let sib = el.previousElementSibling; sib; sib = sib.previousElementSibling) watched.add(sib);
     }
     watched.forEach((el) => ro.observe(el));
   }
-  window.addEventListener('resize', settle);
+  window.addEventListener('resize', settle, { passive: true });
   settle();
   // Ambient glow: a dark, blurred, tiny copy of the current hero backdrop fixed behind the whole home page.
   // Two layers crossfade (opacity only); the image is 160px wide so the blur is cheap.
@@ -166,13 +185,18 @@ export async function mountHome(host: HTMLElement, cfg: ClientConfig): Promise<(
       heroApi = null;
       disposeRows();
       root.replaceChildren(ambient);
-      if (data?.hero.length) {
-        heroApi = createHero(data.hero, cfg, (item) => setAmbient(item.id, item.imageTags ? (item.imageTags.Backdrop ? imageUrl(item.id, 'Backdrop/0', 160, item.imageTags.Backdrop) : null) : undefined));
+      const heroItems = data?.hero.length ? rotateHero(data.hero, userId) : [];
+      if (heroItems.length) {
+        heroApi = createHero(heroItems, cfg, (item) => setAmbient(item.id, item.imageTags ? (item.imageTags.Backdrop ? imageUrl(item.id, 'Backdrop/0', 160, item.imageTags.Backdrop) : null) : undefined));
         root.append(heroApi.el);
       } else {
         root.append(h('div', { class: 'tide-hero-spacer' }));
       }
-      const ctx: RowContext = { userId, prefs: p, newDays: cfg.newDays, genres, becauseOf: recent, picked: pickGenres(p, genres) };
+      const heroIds = new Set(heroItems.map((it) => it.id));
+      const ctx: RowContext = {
+        userId, prefs: p, newDays: cfg.newDays, genres, becauseOf: recent,
+        picked: pickGenres(p, genres, dailyRng(userId, 'home-genres')), heroIds,
+      };
       for (const id of visibleRows(p)) {
         const row = renderRow(ROWS[id], ctx);
         rowDisposers.push(row.dispose);

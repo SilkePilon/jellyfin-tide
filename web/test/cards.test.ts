@@ -1,5 +1,5 @@
 import { openDetails, play, setFavourite } from '../src/api/actions';
-import { episodeSub, hoverLine, minutesLeft, progressRing, subLine, wideCard } from '../src/ui/cards';
+import { episodeSub, hoverLine, minutesLeft, posterCard, progressRing, subLine, wideCard } from '../src/ui/cards';
 import { qualityBadge } from '../src/ui/quality';
 import type { JfItem } from '../src/types';
 
@@ -159,4 +159,25 @@ test('episode mode: synopsis can be turned off and tags are free text', () => {
   const c = wideCard(ep2, { episode: { tag: 'NOW PLAYING', synopsis: false } });
   expect(c.querySelector('.tide-wide-syn')).toBeNull();
   expect(c.querySelector('.tide-wide-tag')?.textContent).toBe('NOW PLAYING');
+});
+
+test('wide card resting context shows episode/time-left chip and progress bar when enabled', () => {
+  const ep: JfItem = { Id: 'e1', Name: 'Bad Optics', Type: 'Episode', SeriesId: 's9', SeriesName: 'Lanterns', ParentIndexNumber: 1, IndexNumber: 6, RunTimeTicks: 60 * 60 * 1e7, UserData: { PlayedPercentage: 25, PlaybackPositionTicks: 15 * 60 * 1e7 } };
+  const c = wideCard(ep, { context: true });
+  expect(c.querySelector('.tide-wide-ctx')?.textContent).toBe('S1 · E6 · 45m left');
+  expect(c.querySelector('.tide-wide-bar i')).not.toBeNull();
+});
+
+test('poster card: 2:3 primary art, NEW and high-rating pills, hover play and details click', () => {
+  const freshMovie: JfItem = { ...movie, DateCreated: new Date().toISOString() };
+  const c = posterCard(freshMovie, { newDays: 14 });
+  expect(c.classList.contains('tide-poster')).toBe(true);
+  expect(c.querySelector<HTMLImageElement>('.tide-poster-art')?.src).toContain('/Items/m1/Images/Primary');
+  expect(c.querySelector('.tide-poster-new')?.textContent).toBe('NEW');
+  expect(c.querySelector('.tide-poster-rate')?.textContent).toContain('8.2');
+  expect(c.querySelector('.tide-poster-bar i')).not.toBeNull();
+  c.querySelector<HTMLElement>('.tide-poster-play')!.click();
+  expect(play).toHaveBeenCalledWith('m1');
+  c.click();
+  expect(openDetails).toHaveBeenCalledWith('m1');
 });

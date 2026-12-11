@@ -19,33 +19,48 @@ body.tide .tide-ib { width: 38px; height: 38px; border-radius: 50%; border: 0; b
 body.tide .tide-ib .tide-ms { font-size: 20px; }
 body.tide .tide-ib-w { background: #fff; color: #000; }
 
-/* ── Wide card (home v2) ─────────────────────────────────────────────────────────────────────────────────────── */
+/* ── Wide card (home v2, leaner shadows & snappy motion) ─────────────────────────────────────────────────────── */
 body.tide .tide-wide {
   position: relative; aspect-ratio: 16/9; border-radius: 18px; background: var(--tide-s1); isolation: isolate;
-  transition: transform .45s var(--tide-ease);
+  transition: transform var(--tide-dur-med, 220ms) var(--tide-ease-out, var(--tide-ease));
 }
 body.tide .tide-wide-art, body.tide .tide-wide::before, body.tide .tide-wide::after { border-radius: inherit; }
 body.tide .tide-wide-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; z-index: 0; -webkit-user-drag: none; user-select: none; }
 /* Resting scrim (soft) and hover scrim (dark, for readable text): only their opacity animates. */
-body.tide .tide-wide::before, body.tide .tide-wide::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity .35s var(--tide-ease); }
-body.tide .tide-wide::before { background: linear-gradient(0deg, rgba(0,0,0,.75) 0%, rgba(0,0,0,.35) 30%, rgba(0,0,0,0) 55%); }
-body.tide .tide-wide::after { background: linear-gradient(0deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.82) 32%, rgba(0,0,0,.35) 62%, rgba(0,0,0,.1) 100%); opacity: 0; }
-/* Static hover shadow + ring on their own layer: we animate its opacity, never box-shadow itself. */
-body.tide .tide-card-shadow { position: absolute; inset: 0; border-radius: inherit; z-index: -1; box-shadow: 0 12px 30px rgba(0,0,0,.6); }
-body.tide .tide-card-shadow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 30px 60px rgba(0,0,0,.85), 0 0 0 3px #fff; opacity: 0; transition: opacity .45s var(--tide-ease); }
+body.tide .tide-wide::before, body.tide .tide-wide::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; transition: opacity var(--tide-dur-med, 220ms) var(--tide-ease-out, var(--tide-ease)); }
+body.tide .tide-wide::before { background: linear-gradient(0deg, rgba(0,0,0,.74) 0%, rgba(0,0,0,.32) 32%, rgba(0,0,0,0) 56%); }
+body.tide .tide-wide::after { background: linear-gradient(0deg, rgba(0,0,0,.94) 0%, rgba(0,0,0,.8) 34%, rgba(0,0,0,.32) 64%, rgba(0,0,0,.1) 100%); opacity: 0; }
+/* Leaner resting elevation + crisp white hover/focus ring on its own opacity layer. */
+body.tide .tide-card-shadow { position: absolute; inset: 0; border-radius: inherit; z-index: -1; box-shadow: 0 8px 20px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08); }
+body.tide .tide-card-shadow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 20px 44px rgba(0,0,0,.75), 0 0 0 2.5px #fff; opacity: 0; transition: opacity var(--tide-dur-med, 220ms) var(--tide-ease-out, var(--tide-ease)); }
 body.tide .tide-wide { overflow: visible; }
-body.tide .tide-wide > .tide-wide-art { clip-path: inset(0 round 18px); }
+body.tide .tide-wide > .tide-wide-art { border-radius: 18px; }
 
-body.tide .tide-wide-logo { position: absolute; left: 22px; bottom: 26px; z-index: 2; max-width: 46%; max-height: 32%; object-fit: contain; object-position: left bottom; transition: opacity .3s var(--tide-ease), transform .45s var(--tide-ease); }
+body.tide .tide-wide-logo { position: absolute; left: 20px; bottom: 24px; z-index: 2; max-width: 48%; max-height: 32%; object-fit: contain; object-position: left bottom; transition: opacity var(--tide-dur-fast, 140ms) var(--tide-ease-out, ease), transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease); }
 body.tide .tide-wide-logo-text { font-weight: 800; font-size: clamp(16px, 1.6vw, 24px); letter-spacing: -.02em; line-height: 1.05; max-height: none; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
-body.tide .tide-wide-info { position: absolute; left: 22px; right: 122px; bottom: 26px; z-index: 3; display: flex; flex-direction: column; gap: 5px; opacity: 0; transform: translateY(10px); transition: opacity .3s var(--tide-ease), transform .45s var(--tide-ease); pointer-events: none; }
-body.tide .tide-wide-title { font-size: 19px; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 8px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.tide .tide-wide-sub { font-size: 14px; font-weight: 500; color: #e5e5ea; text-shadow: 0 1px 8px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.tide .tide-wide-acts { position: absolute; right: 20px; bottom: 22px; z-index: 3; display: flex; gap: 10px; align-items: center; }
-body.tide .tide-wide-btn { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
+body.tide .tide-wide-ctx {
+  position: absolute; left: 16px; top: 14px; z-index: 2; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  padding: 4px 9px; border-radius: 8px; background: rgba(16, 16, 18, .82); color: #f5f5f7;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); pointer-events: none;
+  transition: opacity var(--tide-dur-fast, 140ms) ease;
+}
+body.tide .tide-wide-bar {
+  position: absolute; left: 14px; right: 14px; bottom: 10px; z-index: 2; height: 3px; border-radius: 2px;
+  background: rgba(255,255,255,.24); overflow: hidden; pointer-events: none;
+  transition: opacity var(--tide-dur-fast, 140ms) ease;
+}
+body.tide .tide-wide-bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left center; }
+body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-ctx,
+body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-bar { opacity: 0; }
+
+body.tide .tide-wide-info { position: absolute; left: 20px; right: 120px; bottom: 24px; z-index: 3; display: flex; flex-direction: column; gap: 4px; opacity: 0; transform: translateY(8px); transition: opacity var(--tide-dur-fast, 140ms) var(--tide-ease-out, ease), transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease); pointer-events: none; }
+body.tide .tide-wide-title { font-size: 18px; font-weight: 700; letter-spacing: -.01em; text-shadow: 0 1px 8px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.tide .tide-wide-sub { font-size: 13.5px; font-weight: 500; color: #e5e5ea; text-shadow: 0 1px 8px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.tide .tide-wide-acts { position: absolute; right: 18px; bottom: 20px; z-index: 3; display: flex; gap: 10px; align-items: center; }
+body.tide .tide-wide-btn { width: 42px; height: 42px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
 body.tide .tide-wide-btn .tide-ms { font-size: 22px; }
 body.tide .tide-wide-play { background: #fff; color: #000; }
-body.tide .tide-wide-acts > .tide-wide-play, body.tide .tide-wide-acts > .tide-fav-toggle { opacity: 0; transform: translateY(10px); transition: opacity .3s var(--tide-ease), transform .45s var(--tide-ease); }
+body.tide .tide-wide-acts > .tide-wide-play, body.tide .tide-wide-acts > .tide-fav-toggle { opacity: 0; transform: translateY(8px); transition: opacity var(--tide-dur-fast, 140ms) var(--tide-ease-out, ease), transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease); }
 
 /* Progress ring: resting = small grey badge bottom-right; hover = the white Play button. */
 body.tide .tide-ring { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
@@ -53,19 +68,19 @@ body.tide .tide-ring > svg { position: absolute; inset: 0; width: 100%; height: 
 body.tide .tide-ring circle { fill: none; stroke-width: 3; }
 body.tide .tide-ring-track { stroke: #48484a; }
 body.tide .tide-ring-arc { stroke: #fff; stroke-linecap: round; }
-body.tide .tide-wide-ring { width: 44px; height: 44px; border-radius: 50%; background: var(--tide-s3); cursor: pointer; transform: translate(0, 0) scale(.91); transition: transform .45s var(--tide-ease), background-color .3s var(--tide-ease); }
+body.tide .tide-wide-ring { width: 42px; height: 42px; border-radius: 50%; background: var(--tide-s3); cursor: pointer; transform: translate(0, 0) scale(.91); transition: transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease), background-color var(--tide-dur-fast, 140ms) ease; }
 body.tide .tide-wide-ring > svg { inset: 5px; width: auto; height: auto; }
-body.tide .tide-wide-ring .tide-ms { font-size: 18px; color: #fff; transition: color .3s var(--tide-ease); }
-body.tide .tide-wide-ring circle { transition: stroke .3s var(--tide-ease); }
+body.tide .tide-wide-ring .tide-ms { font-size: 18px; color: #fff; transition: color var(--tide-dur-fast, 140ms) ease; }
+body.tide .tide-wide-ring circle { transition: stroke var(--tide-dur-fast, 140ms) ease; }
 /* At rest the ring sits in the corner on its own (the ♥ is hidden): shift it right over the ♥'s slot. */
-body.tide .tide-wide-progress .tide-wide-ring { transform: translate(54px, 6px) scale(.91); }
+body.tide .tide-wide-progress .tide-wide-ring { transform: translate(52px, 4px) scale(.91); }
 
 /* Reveal: hover, keyboard focus inside, or long-press (.tide-pressed). */
-body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) { transform: scale(1.05); z-index: 5; }
+body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) { transform: scale(1.045); z-index: 5; }
 body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-card-shadow::after { opacity: 1; }
 body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed)::before { opacity: 0; }
 body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed)::after { opacity: 1; }
-body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-logo { opacity: 0; transform: translateY(-12px); }
+body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-logo { opacity: 0; transform: translateY(-10px); }
 body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-info,
 body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-acts > .tide-wide-play,
 body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-acts > .tide-fav-toggle { opacity: 1; transform: none; }
@@ -75,15 +90,80 @@ body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-ring .t
 body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed) .tide-wide-ring .tide-ms { color: #000; }
 body.tide .tide-wide:focus-visible { outline: none; }
 
+/* ── 2:3 Vertical Poster card (discovery & catalog rows) ─────────────────────────────────────────────────────── */
+body.tide .tide-poster {
+  position: relative; aspect-ratio: 2/3; border-radius: 16px; background: var(--tide-s1); isolation: isolate;
+  transition: transform var(--tide-dur-med, 220ms) var(--tide-ease-out, var(--tide-ease));
+}
+body.tide .tide-poster-media {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: var(--tide-s1); z-index: 0;
+}
+body.tide .tide-poster-art {
+  width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; user-select: none;
+}
+body.tide .tide-poster-fallback {
+  display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; padding: 18px;
+  text-align: center; font-weight: 800; font-size: 16px; letter-spacing: -.02em; color: var(--tide-mu);
+  background: linear-gradient(155deg, var(--tide-s2), var(--tide-s1));
+}
+body.tide .tide-poster-new {
+  position: absolute; left: 10px; top: 10px; z-index: 2; padding: 3px 7px; border-radius: 6px;
+  background: #fff; color: #000; font-size: 10px; font-weight: 800; letter-spacing: .04em;
+  pointer-events: none; transition: opacity var(--tide-dur-fast, 140ms) ease;
+}
+body.tide .tide-poster-rate {
+  position: absolute; right: 10px; top: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 7px; border-radius: 7px; background: rgba(14, 14, 16, .82); color: #f5f5f7;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); font-size: 11px; font-weight: 700;
+  pointer-events: none; transition: opacity var(--tide-dur-fast, 140ms) ease;
+}
+body.tide .tide-poster-rate .tide-ms { font-size: 13px; }
+body.tide .tide-poster-bar {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 2; height: 3px; border-radius: 2px;
+  background: rgba(255,255,255,.24); overflow: hidden; pointer-events: none;
+}
+body.tide .tide-poster-bar i { display: block; height: 100%; width: 100%; background: #fff; transform-origin: left center; }
+body.tide .tide-poster-ov {
+  position: absolute; inset: 0; z-index: 3; border-radius: inherit; padding: 14px;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 3px;
+  background: linear-gradient(0deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.78) 42%, rgba(0,0,0,.18) 76%, rgba(0,0,0,.05) 100%);
+  opacity: 0; transition: opacity var(--tide-dur-fast, 140ms) var(--tide-ease-out, ease);
+}
+body.tide .tide-poster-acts {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  transform: translateY(6px); transition: transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease);
+}
+body.tide .tide-poster-btn { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
+body.tide .tide-poster-btn .tide-ms { font-size: 20px; }
+body.tide .tide-poster-play { background: #fff; color: #000; }
+body.tide .tide-poster-title {
+  font-size: 14.5px; font-weight: 700; letter-spacing: -.01em; color: #fff; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  transform: translateY(6px); transition: transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease);
+}
+body.tide .tide-poster-sub {
+  font-size: 12px; font-weight: 500; color: #d1d1d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transform: translateY(6px); transition: transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease);
+}
+body.tide .tide-poster:is(:hover, :focus-within, .tide-pressed) { transform: scale(1.045); z-index: 5; outline: none; }
+body.tide .tide-poster:is(:hover, :focus-within, .tide-pressed) .tide-card-shadow::after { opacity: 1; }
+body.tide .tide-poster:is(:hover, :focus-within, .tide-pressed) .tide-poster-ov { opacity: 1; }
+body.tide .tide-poster:is(:hover, :focus-within, .tide-pressed) :is(.tide-poster-acts, .tide-poster-title, .tide-poster-sub) { transform: none; }
+body.tide .tide-poster:focus-visible { outline: none; }
+
 /* Square / round (music) */
-body.tide .tide-sq-img { aspect-ratio: 1; border-radius: var(--tide-radius); background: var(--tide-s1) center/cover; box-shadow: 0 10px 24px rgba(0,0,0,.55); transition: transform .45s var(--tide-ease); }
+body.tide .tide-sq-img { aspect-ratio: 1; border-radius: var(--tide-radius); background: var(--tide-s1) center/cover; box-shadow: 0 8px 20px rgba(0,0,0,.45); transition: transform var(--tide-dur-med, 220ms) var(--tide-ease-out, ease); }
 body.tide .tide-sq-img.tide-round { border-radius: 50%; }
 body.tide .tide-sq-img > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; -webkit-user-drag: none; }
-body.tide .tide-card-sq:hover .tide-sq-img { transform: scale(1.04); }
+body.tide .tide-card-sq:is(:hover, :focus-visible) .tide-sq-img { transform: scale(1.04); }
+body.tide .tide-card-sq:focus-visible { outline: none; }
+body.tide .tide-card-sq:focus-visible .tide-sq-img { box-shadow: var(--tide-focus-ring); }
 
 @media (prefers-reduced-motion: reduce) {
-  body.tide .tide-wide, body.tide .tide-sq-img { transition: none; }
-  body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed), body.tide .tide-card-sq:hover .tide-sq-img { transform: none; }
+  body.tide .tide-wide, body.tide .tide-poster, body.tide .tide-sq-img { transition: none; }
+  body.tide .tide-wide:is(:hover, :focus-within, .tide-pressed),
+  body.tide .tide-poster:is(:hover, :focus-within, .tide-pressed),
+  body.tide .tide-card-sq:hover .tide-sq-img { transform: none; }
 }
 
 /* On/off toggles. Watched fills white when on. Favourite keeps its grey button; only the heart turns red, with a pop. */

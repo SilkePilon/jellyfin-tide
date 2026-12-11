@@ -6,8 +6,13 @@ import { SELECTORS } from '../router/selectors';
 import { labelNavLinks, measureUserBox } from './navbar';
 import type { ClientConfig } from '../types';
 
+let lastScrolled: boolean | null = null;
+
 export function updateScrolled(y: number): void {
-  document.body.classList.toggle('tide-scrolled', y > 80);
+  const scrolled = y > 80;
+  if (scrolled === lastScrolled && document.body.classList.contains('tide-scrolled') === scrolled) return;
+  lastScrolled = scrolled;
+  document.body.classList.toggle('tide-scrolled', scrolled);
 }
 
 function parseHash(hash: string): { path: string; params: URLSearchParams } {
@@ -49,16 +54,49 @@ export function initTheme(cfg: ClientConfig): void {
   meta?.setAttribute('content', '#000000');
   window.addEventListener('scroll', () => updateScrolled(window.scrollY), { passive: true });
   updateScrolled(window.scrollY);
+
   let queued = false;
+  let observedBar: Element | null = null;
+  let barObs: MutationObserver | null = null;
+  let boxRo: ResizeObserver | null = null;
+  let observedBox: Element | null = null;
+
+  const syncBar = () => {
+    markActiveNav();
+    labelNavLinks();
+    measureUserBox();
+    attachBarObservers();
+  };
   const queue = () => {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; markActiveNav(); labelNavLinks(); measureUserBox(); });
+    requestAnimationFrame(() => { queued = false; syncBar(); });
   };
+  const attachBarObservers = () => {
+    const bar = document.querySelector(SELECTORS.appBar);
+    if (bar && bar !== observedBar) {
+      barObs?.disconnect();
+      observedBar = bar;
+      barObs = new MutationObserver(queue);
+      barObs.observe(bar, { childList: true, subtree: true });
+    }
+    const box = bar?.querySelector(':scope > .MuiToolbar-root:first-child > .MuiBox-root:last-child') ?? null;
+    if (box && box !== observedBox && typeof ResizeObserver === 'function') {
+      boxRo?.disconnect();
+      observedBox = box;
+      boxRo = new ResizeObserver(() => measureUserBox());
+      boxRo.observe(box);
+    }
+  };
+
   onLocationChange(queue);
-  new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
-  markActiveNav();
-  labelNavLinks();
-  measureUserBox();
-  window.addEventListener('resize', queue);
+  // Only watch for the app bar appearing/replacing (ignore mutations inside Tide pages, cards, menus, etc.).
+  new MutationObserver((muts) => {
+    if (observedBar?.isConnected) return;
+    for (const m of muts) {
+      if (m.addedNodes.length) { queue(); return; }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+  syncBar();
+  window.addEventListener('resize', queue, { passive: true });
 }

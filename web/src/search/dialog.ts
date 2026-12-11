@@ -134,9 +134,9 @@ export function createSearchDialog(deps: SearchDeps = {}): SearchDialog {
     body.replaceChildren(...nodes);
   };
 
-  const updateSel = () => {
+  const updateSel = (scroll = true) => {
     body.querySelectorAll<HTMLElement>('[data-i]').forEach((r) => r.classList.toggle('sel', Number(r.dataset.i) === sel));
-    body.querySelector<HTMLElement>('.sel')?.scrollIntoView?.({ block: 'nearest' });
+    if (scroll) body.querySelector<HTMLElement>('.sel')?.scrollIntoView?.({ block: 'nearest' });
   };
 
   const runSearch = (q: string) => {
@@ -231,7 +231,7 @@ export function createSearchDialog(deps: SearchDeps = {}): SearchDialog {
   });
   body.addEventListener('mousemove', (e) => {
     const r = (e.target as Element).closest<HTMLElement>('[data-i]');
-    if (r && Number(r.dataset.i) !== sel) { sel = Number(r.dataset.i); updateSel(); }
+    if (r && Number(r.dataset.i) !== sel) { sel = Number(r.dataset.i); updateSel(false); }
   });
   document.addEventListener('keydown', (e) => { if (open && e.key === 'Escape') { e.preventDefault(); close(); } });
 

@@ -20,8 +20,8 @@ export interface SubtitlePill {
 /** "CC · English ▾" next to Play: pick the subtitles before playback starts. Hidden when the file has none. */
 export function subtitlePill(): SubtitlePill {
   const label = h('span', { class: 'tide-dh-subs-l' });
-  const btn = h('button', { class: 'tide-btn tide-btn-lg tide-dh-subs', type: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Subtitles' },
-    icon('subtitles'), label, icon('expand_more')) as HTMLButtonElement;
+  const btn = h('button', { class: 'tide-btn tide-btn-lg tide-dh-subs', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Subtitles' },
+    icon('subtitles'), label, icon('expand_more', 'tide-dh-subs-chev')) as HTMLButtonElement;
   const el = h('span', { class: 'tide-dh-subswrap', hidden: true }, btn);
   let tracks: Track[] = [];
   let current: number | undefined;
@@ -38,8 +38,9 @@ export function subtitlePill(): SubtitlePill {
       if (index === current) item.setAttribute('aria-current', 'true');
       return item;
     };
-    const list = h('div', {}, row(-1, 'Off', ''), ...tracks.map((t) => row(t.index, t.label, t.sub)));
-    openPopover(btn, list, { align: 'left' });
+    const list = h('div', { class: 'tide-dh-subs-menu' }, row(-1, 'Off', ''), ...tracks.map((t) => row(t.index, t.label, t.sub)));
+    btn.classList.add('open');
+    openPopover(btn, list, { align: 'left', onClose: () => btn.classList.remove('open') });
   });
   return {
     el,

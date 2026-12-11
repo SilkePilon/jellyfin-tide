@@ -33,6 +33,7 @@ const loading = createLoading();
 export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise<() => void> {
   invalidate(); // resume points / Next Up change while watching
   host.classList.add('tide-taken');
+  document.body.classList.add('tide-player-active');
   const root = h('div', { class: 'tide-player' });
   document.body.append(root);
   const bridge = createBridge(host);
@@ -203,10 +204,10 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
   root.addEventListener('pointermove', () => { if (!paused.isOn()) controls.wake(); });
   root.addEventListener('click', (e) => {
     const t = e.target as Element;
-    if (paused.isOn()) { if (!t.closest('[data-pz-next]')) bridge.togglePlay(); return; }
+    if (paused.isOn()) { if (!t.closest('[data-pz-next], [data-pz-back]')) bridge.togglePlay(); return; }
     if ((settings.isOpen() || subs.isOpen()) && !t.closest('.tide-pmenu')) { settings.close(); subs.close(); return; }
     if (shelf.isOpen() && !t.closest('.tide-pshelf')) { shelf.close(); return; }
-    if (t.closest('.tide-pc-b, .tide-pc-p, .tide-pc-scr, .tide-pshelf, .tide-pmenu, .tide-end, .tide-pz-next')) return;
+    if (t.closest('.tide-pc-b, .tide-pc-p, .tide-pc-scr, .tide-pshelf, .tide-pmenu, .tide-end, .tide-pz-next, .tide-pz-back')) return;
     if ((e as PointerEvent).pointerType === 'touch') return;
     bridge.togglePlay();
   });
@@ -243,6 +244,7 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     loading.hide();
     root.remove();
     host.classList.remove('tide-taken');
+    document.body.classList.remove('tide-player-active');
     invalidate();
   };
 }

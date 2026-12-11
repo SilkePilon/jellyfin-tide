@@ -8,8 +8,12 @@ export interface PausedScreen {
   arm(paused: boolean, blocked: boolean): void; dismiss(): void; isOn(): boolean; dispose(): void;
 }
 
-export function createPausedScreen(host: HTMLElement): PausedScreen {
-  const el = h('div', { class: 'tide-pz', 'aria-hidden': 'true' });
+export function createPausedScreen(host: HTMLElement, onBack: () => void = () => history.back()): PausedScreen {
+  const backBtn = h('button', {
+    class: 'tide-pc-p tide-pz-back', type: 'button', 'data-pz-back': '', 'aria-label': 'Exit playback',
+    onclick: (e: Event) => { e.stopPropagation(); onBack(); },
+  }, icon('arrow_back'), 'Back');
+  const el = h('div', { class: 'tide-pz', 'aria-hidden': 'true' }, backBtn);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let on = false;
   const set = (v: boolean) => { on = v; host.classList.toggle('tide-pz-on', v); el.toggleAttribute('aria-hidden', !v); };
@@ -25,6 +29,7 @@ export function createPausedScreen(host: HTMLElement): PausedScreen {
         Object.assign(h('i', { class: 'tide-pz-th' }), { style: `background-image:url("${imageUrl(d.next.id, 'Primary', 300)}")` }),
         h('span', {}, h('small', {}, 'UP NEXT'), h('b', {}, d.next.label), h('em', {}, d.next.runtime))) : null;
       el.replaceChildren(
+        backBtn,
         h('div', { class: 'tide-pz-block' }, poster,
           h('div', { class: 'tide-pz-text' }, h('span', { class: 'tide-pz-kick' }, 'YOU’RE WATCHING'), logo,
             h('div', { class: 'tide-pz-line' }, d.line), h('div', { class: 'tide-pz-meta' }, d.meta), h('p', { class: 'tide-pz-syn' }, d.overview))),

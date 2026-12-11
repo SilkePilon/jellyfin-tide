@@ -1,13 +1,22 @@
 import { api } from '../api/client';
 import { ROUTES } from '../router/selectors';
+import { dailyRng, seededShuffle, tieredRotate } from './freshness';
 import type { JfItem, RowId, UserPrefs } from '../types';
 import { ROW_IDS } from '../types';
 export { renderRow } from './rowView';
 
-export interface RowContext { userId: string; prefs: UserPrefs; newDays: number; genres: string[]; becauseOf?: JfItem | null; picked?: Record<string, string | null> }
+export interface RowContext {
+  userId: string;
+  prefs: UserPrefs;
+  newDays: number;
+  genres: string[];
+  becauseOf?: JfItem | null;
+  picked?: Record<string, string | null>;
+  heroIds?: ReadonlySet<string>;
+}
 export interface RowDef {
   id: RowId;
-  kind: 'wide' | 'square' | 'round' | 'custom';
+  kind: 'wide' | 'poster' | 'square' | 'round' | 'custom';
   title(ctx: RowContext): string;
   fetch(ctx: RowContext): Promise<JfItem[]>;
   link?: string;
@@ -21,9 +30,9 @@ const items = async (path: string, query: Record<string, string | number | boole
 const userItems = (ctx: RowContext, q: Record<string, string | number | boolean | undefined>) =>
   items('/Items', { userId: ctx.userId, Recursive: true, ...q });
 
-function genreRow(id: 'genre1' | 'genre2' | 'genre3'): RowDef {
+function genreRow(id: 'genre1' | 'genre2' | 'genre3', kind: 'poster' | 'wide'): RowDef {
   return {
-    id, kind: 'wide',
+    id, kind,
     title: (ctx) => ctx.picked?.[id] ?? '',
     fetch: (ctx) => {
       const g = ctx.picked?.[id];
@@ -32,11 +41,32 @@ function genreRow(id: 'genre1' | 'genre2' | 'genre3'): RowDef {
   };
 }
 
+/** Curated mid-page editorial picks: unwatched, rich metadata + backdrop, rotated daily and deduplicated from Hero. */
+export async function fetchSpotlight(ctx: RowContext): Promise<JfItem[]> {
+  const pool = await userItems(ctx, {
+    IncludeItemTypes: 'Movie,Series', IsPlayed: false, SortBy: 'CommunityRating', SortOrder: 'Descending', Limit: 36,
+  });
+  const hasBackdrop = (i: JfItem) => !!(i.BackdropImageTags?.length || (!i.BackdropImageTags && !i.ImageTags));
+  const fresh = pool.filter((i) => !ctx.heroIds?.has(i.Id) && hasBackdrop(i) && (i.Overview ?? '').trim().length > 0);
+  const candidates = fresh.length ? fresh : pool.filter((i) => !ctx.heroIds?.has(i.Id) && hasBackdrop(i));
+  const list = candidates.length ? candidates : pool;
+  return seededShuffle(list, dailyRng(ctx.userId, 'spotlight')).slice(0, 8);
+}
+
 export const ROWS: Record<RowId, RowDef> = {
   continue: { id: 'continue', kind: 'wide', title: () => 'Continue Watching', fetch: (ctx) => items('/UserItems/Resume', { userId: ctx.userId, MediaTypes: 'Video' }) },
   nextUp: { id: 'nextUp', kind: 'wide', title: () => 'Next Up', fetch: (ctx) => items('/Shows/NextUp', { userId: ctx.userId }) },
-  latestMovies: { id: 'latestMovies', kind: 'wide', link: ROUTES.movies, title: () => 'Recently Added Movies', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Movie', SortBy: 'DateCreated', SortOrder: 'Descending' }) },
-  latestShows: { id: 'latestShows', kind: 'wide', link: ROUTES.shows, title: () => 'Recently Added Shows', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Series', SortBy: 'DateLastContentAdded', SortOrder: 'Descending' }) },
+  newThisWeek: { id: 'newThisWeek', kind: 'custom', title: () => 'New this week', fetch: (ctx) => newThisWeek(ctx) },
+  latestMovies: { id: 'latestMovies', kind: 'poster', link: ROUTES.movies, title: () => 'Recently Added Movies', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Movie', SortBy: 'DateCreated', SortOrder: 'Descending' }) },
+  topRated: {
+    id: 'topRated', kind: 'poster', title: () => 'Top rated, not watched yet',
+    fetch: async (ctx) => {
+      const list = await userItems(ctx, { IncludeItemTypes: 'Movie,Series', IsPlayed: false, SortBy: 'CommunityRating', SortOrder: 'Descending', Limit: 32 });
+      return tieredRotate(list, dailyRng(ctx.userId, 'topRated'), 8).slice(0, LIMIT);
+    },
+  },
+  latestShows: { id: 'latestShows', kind: 'poster', link: ROUTES.shows, title: () => 'Recently Added Shows', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Series', SortBy: 'DateLastContentAdded', SortOrder: 'Descending' }) },
+  spotlight: { id: 'spotlight', kind: 'custom', title: () => 'Spotlight', fetch: (ctx) => fetchSpotlight(ctx) },
   becauseYouWatched: {
     id: 'becauseYouWatched', kind: 'wide',
     title: (ctx) => (ctx.becauseOf ? `Because you watched ${ctx.becauseOf.SeriesName ?? ctx.becauseOf.Name}` : ''),
@@ -46,13 +76,18 @@ export const ROWS: Record<RowId, RowDef> = {
       return (await api<Result>(`/Items/${src.SeriesId ?? src.Id}/Similar`, { query: { userId: ctx.userId, Limit: LIMIT, Fields: FIELDS } })).Items ?? [];
     },
   },
-  newThisWeek: { id: 'newThisWeek', kind: 'custom', title: () => 'New this week', fetch: (ctx) => newThisWeek(ctx) },
-  topRated: { id: 'topRated', kind: 'wide', title: () => 'Top rated, not watched yet', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Movie,Series', IsPlayed: false, SortBy: 'CommunityRating', SortOrder: 'Descending' }) },
-  genre1: genreRow('genre1'),
-  genre2: genreRow('genre2'),
-  genre3: genreRow('genre3'),
+  hiddenGems: {
+    id: 'hiddenGems', kind: 'poster', title: () => 'Hidden Gems',
+    fetch: async (ctx) => {
+      const list = await userItems(ctx, { IncludeItemTypes: 'Movie,Series', IsPlayed: false, MinCommunityRating: 7.2, SortBy: 'Random', Limit: 28 });
+      return seededShuffle(list.filter((i) => !ctx.heroIds?.has(i.Id)), dailyRng(ctx.userId, 'hiddenGems')).slice(0, LIMIT);
+    },
+  },
+  genre1: genreRow('genre1', 'poster'),
+  genre2: genreRow('genre2', 'wide'),
+  genre3: genreRow('genre3', 'poster'),
   favourites: { id: 'favourites', kind: 'wide', title: () => 'Your Favourites', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Movie,Series', IsFavorite: true, SortBy: 'SortName' }) },
-  random: { id: 'random', kind: 'wide', title: () => 'Something different', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Movie,Series', IsPlayed: false, SortBy: 'Random' }) },
+  random: { id: 'random', kind: 'poster', title: () => 'Something different', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'Movie,Series', IsPlayed: false, SortBy: 'Random' }) },
   collections: { id: 'collections', kind: 'wide', title: () => 'Collections', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'BoxSet', SortBy: 'SortName' }) },
   musicAlbums: { id: 'musicAlbums', kind: 'square', link: ROUTES.music, title: () => 'Recently Added Albums', fetch: (ctx) => userItems(ctx, { IncludeItemTypes: 'MusicAlbum', SortBy: 'DateCreated', SortOrder: 'Descending' }) },
   musicArtists: { id: 'musicArtists', kind: 'round', link: ROUTES.music, title: () => 'Artists', fetch: (ctx) => items('/Artists/AlbumArtists', { userId: ctx.userId, SortBy: 'Random' }) },

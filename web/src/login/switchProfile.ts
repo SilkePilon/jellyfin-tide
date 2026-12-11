@@ -121,12 +121,42 @@ function injectItem(): void {
 export function initSwitchProfile(cfg: ClientConfig): () => void {
   if (cfg.enableLogin === false) return () => {};
   let queued = false;
-  const obs = new MutationObserver(() => {
+  const schedule = () => {
     if (queued) return;
     queued = true;
     queueMicrotask(() => { queued = false; injectItem(); });
+  };
+  // MUI mounts #app-user-menu as a direct child of body (or mutates inside it once mounted).
+  // Ignore unrelated DOM churn elsewhere in the app (scrolling, lazy home rows, player ticks).
+  let menuObs: MutationObserver | null = null;
+  let watchedMenu: Element | null = null;
+  const watchMenu = () => {
+    const m = document.getElementById('app-user-menu');
+    if (m && m !== watchedMenu) {
+      menuObs?.disconnect();
+      watchedMenu = m;
+      menuObs = new MutationObserver(schedule);
+      menuObs.observe(m, { childList: true, subtree: true });
+      schedule();
+    } else if (!m && watchedMenu) {
+      menuObs?.disconnect();
+      menuObs = null;
+      watchedMenu = null;
+    }
+  };
+  const bodyObs = new MutationObserver((muts) => {
+    for (const m of muts) {
+      for (const n of m.addedNodes) {
+        if (n instanceof Element && (n.id === 'app-user-menu' || n.querySelector?.('#app-user-menu'))) {
+          watchMenu();
+          return;
+        }
+      }
+      if (watchedMenu && !watchedMenu.isConnected) watchMenu();
+    }
   });
-  obs.observe(document.body, { childList: true, subtree: true });
+  bodyObs.observe(document.body, { childList: true });
+  watchMenu();
   injectItem();
-  return () => obs.disconnect();
+  return () => { bodyObs.disconnect(); menuObs?.disconnect(); };
 }

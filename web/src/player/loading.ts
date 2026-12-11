@@ -53,6 +53,7 @@ export function createLoading(): Loading {
     show(itemId) {
       on = true;
       el.classList.add('show');
+      document.body.classList.add('tide-ld-active');
       if (built === itemId) return;
       built = itemId;
       r = ring(42, 4);
@@ -85,7 +86,7 @@ export function createLoading(): Loading {
         d.querySelector('.tide-ld-txt')!.textContent = steps[i]!.text;
       });
     },
-    hide() { on = false; el.classList.remove('show'); },
+    hide() { on = false; el.classList.remove('show'); document.body.classList.remove('tide-ld-active'); },
     isOn: () => on,
   };
 }

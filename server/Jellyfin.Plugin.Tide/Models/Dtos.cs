@@ -6,8 +6,8 @@ public static class RowIds
 {
     public static readonly IReadOnlyList<string> All = new[]
     {
-        "continue", "nextUp", "newThisWeek", "latestMovies", "topRated", "latestShows", "becauseYouWatched",
-        "genre1", "genre2", "genre3", "favourites", "random", "collections", "musicAlbums", "musicArtists",
+        "continue", "nextUp", "newThisWeek", "latestMovies", "topRated", "latestShows", "spotlight", "becauseYouWatched",
+        "hiddenGems", "genre1", "genre2", "genre3", "favourites", "random", "collections", "musicAlbums", "musicArtists",
     };
 
     public static readonly IReadOnlySet<string> Genres = new HashSet<string> { "genre1", "genre2", "genre3" };

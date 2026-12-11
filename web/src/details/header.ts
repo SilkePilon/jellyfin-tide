@@ -52,14 +52,29 @@ function metaLine(item: JfDetail): HTMLElement {
 
 export function renderHeader(item: JfDetail): Header {
   const isEp = item.Type === 'Episode';
+  // Primary: ring + label + dim time (R3, same parts as the hero Resume).
+  const primary = h('button', { class: 'tide-btn tide-btn-w tide-btn-lg tide-dh-primary', type: 'button' }) as HTMLButtonElement;
+  let target = item.Id;
+  // Subtitles picked here go with Play, Resume and Play from start.
+  const subs = subtitlePill();
+  if (item.Type !== 'Series') subs.set(item.MediaSources?.[0]);
+  const playTarget = (ticks?: number) => void play(target, ticks, { subtitleStreamIndex: subs.value() });
+  primary.addEventListener('click', () => playTarget());
+
   let poster: HTMLElement;
+  let epMedia: HTMLElement | null = null;
   if (isEp) {
-    // Episode page: the episode's own 16:9 still (with progress) instead of the 2:3 poster.
-  const still = h('div', { class: 'tide-dh-still' });
-  still.style.backgroundImage = `url("${primaryOf(item, 900) || imageUrl(item.Id, 'Primary', 900)}")`;
-  const pos = item.UserData?.PlaybackPositionTicks ?? 0;
-  if (pos && item.RunTimeTicks) still.append(h('span', { class: 'tide-dh-pb' }, h('i', { style: `transform:scaleX(${pos / item.RunTimeTicks})` })));
-    poster = still;
+    // Episode page: the episode's own 16:9 still sits in the right-hand media column (clickable to play),
+    // with the Next Episode card stacked cleanly beneath it.
+    const still = h('button', {
+      class: 'tide-dh-still', type: 'button', 'aria-label': `Play ${item.Name}`,
+      onclick: () => playTarget(),
+    }, h('span', { class: 'tide-dh-still-play', 'aria-hidden': 'true' }, icon('play_arrow')));
+    still.style.backgroundImage = `url("${primaryOf(item, 900) || imageUrl(item.Id, 'Primary', 900)}")`;
+    const pos = item.UserData?.PlaybackPositionTicks ?? 0;
+    if (pos && item.RunTimeTicks) still.append(h('span', { class: 'tide-dh-pb' }, h('i', { style: `transform:scaleX(${pos / item.RunTimeTicks})` })));
+    epMedia = h('div', { class: 'tide-dh-media' }, still);
+    poster = epMedia;
   } else {
     poster = h('div', { class: 'tide-dh-poster' });
     const pimg = h('img', { alt: '', fetchpriority: 'high' }) as HTMLImageElement;
@@ -75,14 +90,6 @@ export function renderHeader(item: JfDetail): Header {
   const desc = h('p', { class: 'tide-dh-desc', tabindex: '0' }, item.Overview ?? '');
   desc.addEventListener('click', () => desc.classList.toggle('open'));
 
-  // Primary: ring + label + dim time (R3, same parts as the hero Resume).
-  const primary = h('button', { class: 'tide-btn tide-btn-w tide-btn-lg tide-dh-primary', type: 'button' }) as HTMLButtonElement;
-  let target = item.Id;
-  // Subtitles picked here go with Play, Resume and Play from start.
-  const subs = subtitlePill();
-  if (item.Type !== 'Series') subs.set(item.MediaSources?.[0]);
-  const playTarget = (ticks?: number) => void play(target, ticks, { subtitleStreamIndex: subs.value() });
-  primary.addEventListener('click', () => playTarget());
   const paint = (ep: JfItem | null) => {
     const l = primaryLabel(item, ep);
     target = l.target;
@@ -104,17 +111,22 @@ export function renderHeader(item: JfDetail): Header {
   const fav = toggleButton({ icon: 'favorite', label: 'Favourite', on: !!item.UserData?.IsFavorite, cls: 'tide-ib-xl tide-fav-toggle', save: (on) => setFavourite(item.Id, on) });
   const seen = toggleButton({ icon: 'check', label: 'Watched', on: !!item.UserData?.Played, cls: 'tide-ib-xl', save: (on) => setWatched(item.Id, on) });
 
-  const more = h('button', { class: 'tide-ib tide-ib-xl tide-dh-more', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu' }, icon('more_horiz'));
-  more.addEventListener('click', async () => {
+  const more = h('button', { class: 'tide-ib tide-ib-xl tide-dh-more', type: 'button', 'aria-label': 'More', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon('more_horiz'));
+  // Pre-warm admin check so opening the ⋯ menu is synchronous with zero delay or async double-open race.
+  let adminKnown: boolean | null = null;
+  const adminPromise = isAdmin().then((ok) => { adminKnown = ok; return ok; }).catch(() => { adminKnown = false; return false; });
+  more.addEventListener('click', () => {
     const list = h('div', {});
     const pos = item.Type === 'Movie' ? item.UserData?.PlaybackPositionTicks ?? 0 : 0;
     if (item.Type === 'Series' || pos > 0) list.append(menuItem('Play from start', 'replay', () => playTarget(0)));
     if (item.Type === 'Series') list.append(menuItem('Shuffle', 'shuffle', () => void playShuffle(item.Id)));
     list.append(menuItem('Copy link', 'link', () => void navigator.clipboard?.writeText(location.href)));
-    if (await isAdmin()) {
+    const appendAdmin = () => {
       list.append(menuItem('Refresh metadata', 'refresh', () => void refreshItem(item.Id)));
       list.append(menuItem('Edit metadata', 'edit', () => { location.hash = `#/metadata?id=${encodeURIComponent(item.Id)}`; }));
-    }
+    };
+    if (adminKnown === true) appendAdmin();
+    else if (adminKnown === null) void adminPromise.then((ok) => { if (ok && list.isConnected) appendAdmin(); });
     openPopover(more, list, { align: 'left' });
   });
   const moreWrap = h('span', { class: 'tide-dh-morewrap' }, more);
@@ -133,13 +145,18 @@ export function renderHeader(item: JfDetail): Header {
     meta,
     item.Type === 'Movie' && item.Taglines?.[0] ? h('div', { class: 'tide-dh-tag' }, item.Taglines[0]) : null,
     desc, btns, back);
-  const el = h('header', { class: `tide-dh${isEp ? ' tide-dh-ep' : ''}` }, poster, col);
+  const el = isEp
+    ? h('header', { class: 'tide-dh tide-dh-ep' }, col, poster)
+    : h('header', { class: 'tide-dh' }, poster, col);
   return {
     el, col,
     setTarget: (ep) => { primary.disabled = false; paint(ep); },
     setNextEpisode(ep) {
-      col.querySelector('.tide-nu')?.remove();
-      if (ep) col.insertBefore(renderNextUp(ep, 'NEXT EPISODE'), back);
+      el.querySelector('.tide-nu')?.remove();
+      if (!ep) return;
+      const strip = renderNextUp(ep, 'NEXT EPISODE');
+      if (epMedia) epMedia.append(strip);
+      else col.insertBefore(strip, back);
     },
     setSource: (src) => subs.set(src),
     setQuality: (q) => { const b = qualityBadge(q, true); const slot = el.querySelector('.tide-dh-q'); if (slot) slot.replaceChildren(...(b ? [b] : [])); },

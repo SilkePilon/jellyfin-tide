@@ -199,7 +199,7 @@ test('Reset to default uses the admin defaults from ClientConfig', async () => {
   [...panel.querySelectorAll<HTMLButtonElement>('footer button')].find((b) => b.textContent === 'Reset to default')!.click();
   const labels = [...panel.querySelectorAll('.tide-edit-label')].map((l) => l.textContent);
   expect(labels.slice(0, 2)).toEqual(['Top rated, not watched yet', 'Continue Watching']);
-  expect(labels.length).toBe(15);
+  expect(labels.length).toBe(17);
   const randomBox = [...panel.querySelectorAll('.tide-edit-item')].find((li) => li.textContent?.includes('Something different'))!
     .querySelector('input[type=checkbox]') as HTMLInputElement;
   expect(randomBox.checked).toBe(false);
@@ -364,4 +364,19 @@ test('unmount releases resize listener, observers and frames', async () => {
   } finally {
     (globalThis as any).ResizeObserver = prevRO;
   }
+});
+
+test('edit panel disables boundary arrows and preserves focus after moving a row', async () => {
+  const { unmount, btn } = await mounted();
+  btn.click();
+  const panel = document.querySelector('.tide-edit-panel') as HTMLElement;
+  const items = () => [...panel.querySelectorAll<HTMLElement>('.tide-edit-item')];
+  expect(items()[0]!.querySelector<HTMLButtonElement>('[data-mv$=":up"]')!.disabled).toBe(true);
+  expect(items()[items().length - 1]!.querySelector<HTMLButtonElement>('[data-mv$=":down"]')!.disabled).toBe(true);
+  const secondUp = items()[1]!.querySelector<HTMLButtonElement>('[data-mv$=":up"]')!;
+  const mvId = secondUp.dataset.mv!.split(':')[0]!;
+  secondUp.click();
+  // Moved to index 0, so focus shifts gracefully to its down button rather than dropping to body.
+  expect(document.activeElement).toBe(panel.querySelector(`[data-mv="${mvId}:down"]`));
+  unmount();
 });

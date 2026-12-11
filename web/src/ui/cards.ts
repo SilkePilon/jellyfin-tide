@@ -80,7 +80,18 @@ export function episodeSub(item: JfItem): string {
   return [rt, extra].filter(Boolean).join(' · ');
 }
 
-export interface WideCardOpts { episode?: { tag: string | null; synopsis?: boolean } }
+export interface WideCardOpts {
+  episode?: { tag: string | null; synopsis?: boolean };
+  /** Show subtle resting context badges (NEW pill, episode/resume kicker, progress bar). */
+  newDays?: number;
+  context?: boolean;
+}
+
+export function isNewItem(item: JfItem, newDays: number | undefined, now = Date.now()): boolean {
+  if (!newDays || newDays <= 0 || !item.DateCreated) return false;
+  const created = Date.parse(item.DateCreated);
+  return Number.isFinite(created) && now - created <= newDays * 864e5;
+}
 
 export function wideCard(item: JfItem, opts: WideCardOpts = {}): HTMLElement {
   const epMode = !!opts.episode;
@@ -109,6 +120,23 @@ export function wideCard(item: JfItem, opts: WideCardOpts = {}): HTMLElement {
     rest = chain(img, sources([logoOf(item, 360), logoId, 'Logo', 360]), () => img.replaceWith(textLogo())) ? img : textLogo();
   }
 
+  // Subtle resting context pill (e.g. "S2 · E4 · 24m left" on Continue/Next Up, or "NEW" on recent items).
+  let ctxPill: HTMLElement | null = null;
+  if (!epMode && opts.context) {
+    const left = pct ? minutesLeft(item) : null;
+    if (isEp && item.ParentIndexNumber != null && item.IndexNumber != null) {
+      const epCode = `S${item.ParentIndexNumber} · E${item.IndexNumber}`;
+      ctxPill = h('span', { class: 'tide-wide-ctx' }, left !== null ? `${epCode} · ${left}m left` : epCode);
+    } else if (left !== null) {
+      ctxPill = h('span', { class: 'tide-wide-ctx' }, `${left}m left`);
+    } else if (isNewItem(item, opts.newDays)) {
+      ctxPill = h('span', { class: 'tide-wide-tag' }, 'NEW');
+    }
+  }
+  const progressBar = !epMode && pct > 0
+    ? h('span', { class: 'tide-wide-bar', 'aria-hidden': 'true' }, h('i', { style: `transform:scaleX(${Math.max(0.03, Math.min(1, pct / 100)).toFixed(3)})` }))
+    : null;
+
   const fav = toggleButton({ icon: 'favorite', label: 'Favourite', on: !!ud.IsFavorite, cls: 'tide-fav-toggle tide-wide-btn',
     save: (on) => setFavourite(item.Id, on), onChange: (on) => { ud.IsFavorite = on; } });
   const playBtn = pct
@@ -130,7 +158,7 @@ export function wideCard(item: JfItem, opts: WideCardOpts = {}): HTMLElement {
     },
   },
     h('span', { class: 'tide-card-shadow', 'aria-hidden': 'true' }),
-    hasArt ? art : null, rest,
+    hasArt ? art : null, rest, ctxPill, progressBar,
     epMode && opts.episode?.tag ? h('span', { class: 'tide-wide-tag' }, opts.episode.tag) : null,
     epMode && ud.Played ? h('span', { class: 'tide-wide-done', 'aria-label': 'Watched' }, icon('check')) : null,
     h('span', { class: 'tide-wide-info' },
@@ -138,6 +166,56 @@ export function wideCard(item: JfItem, opts: WideCardOpts = {}): HTMLElement {
       h('span', { class: 'tide-wide-sub' }, epMode ? episodeSub(item) : hoverLine(item)),
       epMode && item.Overview && opts.episode?.synopsis !== false ? h('span', { class: 'tide-wide-syn' }, item.Overview) : null),
     h('span', { class: 'tide-wide-acts' }, playBtn, fav));
+  attachLongPress(card);
+  return card;
+}
+
+export interface PosterCardOpts {
+  newDays?: number;
+  showRating?: boolean;
+}
+
+/** 2:3 vertical poster card for discovery & catalog rows, with subtle resting NEW / rating pills and crisp hover overlay. */
+export function posterCard(item: JfItem, opts: PosterCardOpts = {}): HTMLElement {
+  const ud = { ...item.UserData };
+  const pct = !ud.Played && (ud.PlaybackPositionTicks ?? 0) > 0
+    ? Math.round(ud.PlayedPercentage ?? ((ud.PlaybackPositionTicks ?? 0) / (item.RunTimeTicks || 1)) * 100) : 0;
+
+  const fallback = () => h('span', { class: 'tide-poster-fallback' }, item.Name);
+  const art = h('img', { class: 'tide-poster-art', alt: '', loading: 'lazy', decoding: 'async' }) as HTMLImageElement;
+  const hasArt = chain(art, sources([primaryOf(item, 440), item.Id, 'Primary', 440], [backdropOf(item, 440), item.Id, 'Backdrop/0', 440]),
+    () => art.replaceWith(fallback()));
+
+  const isNew = isNewItem(item, opts.newDays);
+  const rating = opts.showRating !== false && item.CommunityRating && item.CommunityRating >= 7.5
+    ? h('span', { class: 'tide-poster-rate' }, icon('star', 'tide-star'), ` ${item.CommunityRating.toFixed(1)}`)
+    : null;
+  const newPill = isNew ? h('span', { class: 'tide-poster-new' }, 'NEW') : null;
+  const progressBar = pct > 0
+    ? h('span', { class: 'tide-poster-bar', 'aria-hidden': 'true' }, h('i', { style: `transform:scaleX(${Math.max(0.03, Math.min(1, pct / 100)).toFixed(3)})` }))
+    : null;
+
+  const fav = toggleButton({ icon: 'favorite', label: 'Favourite', on: !!ud.IsFavorite, cls: 'tide-fav-toggle tide-poster-btn',
+    save: (on) => setFavourite(item.Id, on), onChange: (on) => { ud.IsFavorite = on; } });
+  const playBtn = h('span', { class: 'tide-poster-play tide-poster-btn', role: 'button', tabindex: '-1', 'aria-label': `Play ${item.Name}` }, icon('play_arrow'));
+  playBtn.addEventListener('click', stop(() => play(item.Id)));
+
+  const card: HTMLElement = h('a', {
+    class: 'tide-card tide-poster', href: '#', 'data-id': item.Id, 'aria-label': item.Name,
+    onclick: (e: Event) => {
+      e.preventDefault();
+      if (card.dataset.tideLongpress) { delete card.dataset.tideLongpress; return; }
+      if (card.closest('[data-tide-dragged]')) return;
+      void openDetails(item.Id);
+    },
+  },
+    h('span', { class: 'tide-card-shadow', 'aria-hidden': 'true' }),
+    h('span', { class: 'tide-poster-media' }, hasArt ? art : fallback(), progressBar),
+    newPill, rating,
+    h('span', { class: 'tide-poster-ov' },
+      h('span', { class: 'tide-poster-acts' }, playBtn, fav),
+      h('span', { class: 'tide-poster-title' }, item.Name),
+      h('span', { class: 'tide-poster-sub' }, subLine(item))));
   attachLongPress(card);
   return card;
 }
