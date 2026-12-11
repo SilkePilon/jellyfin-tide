@@ -84,8 +84,8 @@ export function openEditPanel(prefs: UserPrefs, genres: string[], onSave: (p: Us
         'aria-label': `Move ${label} down`, disabled: i === order.length - 1,
         onclick: () => { if (i < order.length - 1) { order = moveRow(order, i, i + 1); render({ id, dir: 'down' }); } },
       }, icon('arrow_downward')) as HTMLButtonElement;
-      const li = h('li', { class: 'tide-edit-item', draggable: 'true', 'data-i': i },
-        icon('drag_indicator', 'tide-edit-handle'), h('span', { class: 'tide-edit-label' }, label), genreSel,
+      const li = h('li', { class: genreSel ? 'tide-edit-item tide-edit-item-genre' : 'tide-edit-item', draggable: 'true', 'data-i': i },
+        icon('drag_indicator', 'tide-edit-handle'), h('span', { class: 'tide-edit-label', title: label }, label), genreSel,
         upBtn, dnBtn,
         h('label', { class: 'tide-switch' }, toggle, h('span', { class: 'tide-switch-track', 'aria-hidden': 'true' }, h('i', {}))));
       li.addEventListener('dragstart', (e) => {

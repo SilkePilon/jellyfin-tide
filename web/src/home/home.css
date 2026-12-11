@@ -80,7 +80,15 @@ body.tide .tide-edit-list { list-style: none; margin: 0; padding: 12px 16px; ove
 body.tide .tide-edit-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--tide-s2); margin-bottom: 8px; border: 1px solid transparent; transition: border-color var(--tide-dur-fast, 140ms) ease, opacity var(--tide-dur-fast, 140ms) ease; }
 body.tide .tide-edit-item:hover { border-color: var(--tide-border-subtle); }
 body.tide .tide-edit-item.dragging { opacity: .5; }
-body.tide .tide-edit-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--tide-tx); }
+body.tide .tide-edit-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--tide-tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Genre rows: the label keeps its natural width on one line, the genre select takes (and shrinks to) the rest. */
+body.tide .tide-edit-item-genre .tide-edit-label { flex: 0 1 auto; }
+body.tide .tide-edit-item-genre select { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
+@media (max-width: 479px) {
+  body.tide .tide-edit-item-genre { flex-wrap: wrap; }
+  body.tide .tide-edit-item-genre .tide-edit-label { flex: 1 1 0; }
+  body.tide .tide-edit-item-genre select { order: 10; flex: 1 1 100%; margin-left: 34px; }
+}
 body.tide .tide-edit-handle { color: var(--tide-di); cursor: grab; }
 body.tide .tide-edit-mv { width: 32px; height: 32px; }
 body.tide .tide-edit-mv .tide-ms { font-size: 18px; }
