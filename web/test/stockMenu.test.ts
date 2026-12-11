@@ -116,3 +116,22 @@ test('subtitle offset: opens the stock slider once, sets value with input+change
   expect(off.get()).toBe(30);
   expect(document.querySelectorAll('.subtitleSync')).toHaveLength(1);
 });
+
+test('dismiss falls back to cancel button when no dialog history entry exists (never calls history.back)', async () => {
+  document.body.innerHTML = '<button class="btnVideoOsdSettings"></button><div class="dialogContainer"></div>';
+  history.replaceState({ usr: null }, '');
+  const backSpy = vi.spyOn(history, 'back');
+  document.querySelector('.btnVideoOsdSettings')!.addEventListener('click', () => {
+    const d = document.createElement('div');
+    d.className = 'actionSheet opened';
+    d.innerHTML = '<button data-id="stats"><div class="actionSheetItemText">Playback Info</div></button><button class="btnActionSheetCancel"></button>';
+    d.querySelector('.btnActionSheetCancel')!.addEventListener('click', () => d.remove());
+    document.querySelector('.dialogContainer')!.append(d);
+  });
+  const rows = await createStockMenu(button, 500).rows();
+  expect(rows.map((r) => r.id)).toEqual(['stats']);
+  expect(backSpy).not.toHaveBeenCalled();
+  expect(document.querySelectorAll('.actionSheet.opened')).toHaveLength(0);
+  expect(document.documentElement.classList.contains('tide-stock-hidden')).toBe(false);
+  backSpy.mockRestore();
+});

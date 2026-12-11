@@ -188,80 +188,72 @@ body.tide .iconOsdProgressInner { background: #fff !important; border-radius: 3p
 /* `hidden` must win over the buttons' own display (e.g. Episodes / Next episode for movies). */
 body.tide .tide-player [hidden] { display: none !important; }
 
-/* 0.5.0: Tide drives the stock settings sheets invisibly (player/stockMenu.ts). */
-html.tide-stock-hidden .dialogContainer, html.tide-stock-hidden .dialogBackdrop { opacity: 0 !important; pointer-events: none !important; }
+/* 0.5.0: Tide drives the stock settings sheets invisibly (player/stockMenu.ts). Collapse animations so hidden sheets open & close in ~1 frame. */
+html.tide-stock-hidden :is(.dialogContainer, .dialogContainer *, .dialogBackdrop) { opacity: 0 !important; pointer-events: none !important; animation-duration: 0.001ms !important; animation-delay: 0s !important; transition-duration: 0.001ms !important; transition-delay: 0s !important; }
 /* Subtitle offset is Tide's "Timing" control: the stock slider panel stays hidden while Tide's player is up. */
 body.tide.tide-player-active .subtitleSync { opacity: 0 !important; pointer-events: none !important; }
 /* Jellyfin's own media-segment button (12.x, appended to <body>): Tide's skip pill replaces it. */
 body.tide.tide-player-active .skip-button-container { display: none !important; }
 
-/* ── 0.5.0 player menus (player/menu.ts): solid popover above its button, right edges lined up ── */
-body.tide .tide-pmenu { position: absolute; right: var(--tide-pg); bottom: 132px; z-index: 21; max-width: calc(100vw - 32px); background: var(--tide-surface-floating, #18181b); color: #f5f5f7; border-radius: var(--tide-radius-pop, 16px); box-shadow: var(--tide-shadow-pop, 0 0 0 1px rgba(255,255,255,.10), 0 20px 52px rgba(0,0,0,.72)); overflow: hidden; opacity: 0; transform: translateY(6px) scale(.97); transform-origin: bottom right; pointer-events: none; transition: opacity var(--tide-dur-fast, 140ms) ease, transform var(--tide-dur-fast, 140ms) ease; }
-body.tide .tide-pmenu.open { opacity: 1; transform: none; pointer-events: auto; transition: opacity 180ms var(--tide-ease-out, var(--tide-sp)), transform 200ms var(--tide-ease-out, var(--tide-sp)); }
-body.tide .tide-pm-h6 { margin: 0; padding: 14px 16px 6px; font: 800 11.5px var(--tide-font); letter-spacing: .1em; color: #8e8e93; }
-body.tide .tide-pm-list { padding: 4px 6px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #3a3a3c transparent; }
-body.tide .tide-pm-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--tide-radius-item, 10px); background: none; color: inherit; font: 600 14.5px var(--tide-font); text-align: left; cursor: pointer; transition: background-color var(--tide-dur-fast, 140ms) var(--tide-ease-out, ease); }
+/* ── player menus (player/menu.ts): compact popover 8px above its button (matching ui/popover.ts), right edges lined up ── */
+body.tide .tide-pmenu { position: absolute; right: var(--tide-pg); bottom: 96px; z-index: 21; max-width: calc(100vw - 24px); background: var(--tide-surface-floating, #18181b); color: #f5f5f7; border-radius: var(--tide-radius-pop, 16px); box-shadow: var(--tide-shadow-pop, 0 20px 52px rgba(0,0,0,.72), 0 0 0 1px rgba(255,255,255,.10)); overflow: hidden; contain: layout style; opacity: 0; visibility: hidden; transform: translateY(4px) scale(.97); transform-origin: bottom right; pointer-events: none; transition: opacity var(--tide-dur-fast, 140ms) ease, transform var(--tide-dur-fast, 140ms) ease, visibility 0s linear var(--tide-dur-fast, 140ms); }
+body.tide .tide-pmenu.open { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition: opacity var(--tide-dur-fast, 140ms) var(--tide-ease-out, var(--tide-sp)), transform var(--tide-dur-fast, 140ms) var(--tide-ease-out, var(--tide-sp)), visibility 0s; }
+body.tide .tide-pm-h6 { margin: 0; padding: 10px 12px 4px; font: 800 10.5px var(--tide-font); letter-spacing: .09em; color: #8e8e93; }
+body.tide .tide-pm-list { padding: 4px 5px 5px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #3a3a3c transparent; }
+body.tide .tide-pm-opt { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border: 0; border-radius: var(--tide-radius-item, 10px); background: none; color: inherit; font: 600 13.5px var(--tide-font); text-align: left; cursor: pointer; transition: background-color var(--tide-dur-fast, 140ms) var(--tide-ease-out, ease); }
 body.tide .tide-pm-opt:hover { background: var(--tide-s3, #2a2a2e); }
 body.tide .tide-pm-opt:focus-visible { background: var(--tide-s3, #2a2a2e); outline: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45); }
-body.tide .tide-pm-ic { width: 24px; font-size: 22px; color: #d1d1d6; }
+body.tide .tide-pm-ic { width: 20px; font-size: 19px; color: #d1d1d6; flex: 0 0 auto; }
 body.tide .tide-pm-lb { flex: 1; min-width: 0; }
-body.tide .tide-pm-lb small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: #8e8e93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.tide .tide-pm-val { max-width: 130px; color: #8e8e93; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.tide .tide-pm-chev { color: #636366; font-size: 20px; }
-body.tide .tide-pm-ck { font-size: 20px; visibility: hidden; }
+body.tide .tide-pm-lb small { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; color: #8e8e93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.tide .tide-pm-val { max-width: 112px; color: #8e8e93; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.tide .tide-pm-chev { color: #636366; font-size: 18px; margin-left: -4px; }
+body.tide .tide-pm-ck { font-size: 18px; visibility: hidden; }
 body.tide .tide-pm-opt.on .tide-pm-ck { visibility: visible; }
-body.tide .tide-pm-toggle { position: relative; flex: 0 0 44px; height: 26px; border-radius: 13px; background: #3a3a3c; transition: background-color .2s; }
-body.tide .tide-pm-toggle i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .25s var(--tide-sp); }
+body.tide .tide-pm-toggle { position: relative; flex: 0 0 36px; height: 22px; border-radius: 11px; background: #3a3a3c; transition: background-color .16s; }
+body.tide .tide-pm-toggle i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s var(--tide-ease-out, var(--tide-sp)); }
 body.tide .tide-pm-opt.on .tide-pm-toggle { background: #fff; }
-body.tide .tide-pm-opt.on .tide-pm-toggle i { background: #000; transform: translateX(18px); }
-body.tide .tide-pm-wait { display: flex; justify-content: center; padding: 22px; }
-body.tide .tide-pm-spin { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #48484a; border-top-color: #fff; animation: tide-pm-spin .8s linear infinite; }
+body.tide .tide-pm-opt.on .tide-pm-toggle i { background: #000; transform: translateX(14px); }
+body.tide .tide-pm-wait { display: flex; justify-content: center; padding: 14px; }
+body.tide .tide-pm-spin { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #48484a; border-top-color: #fff; animation: tide-pm-spin .8s linear infinite; }
 @keyframes tide-pm-spin { to { transform: rotate(360deg); } }
-body.tide .tide-pm-empty { padding: 14px; color: #8e8e93; font-size: 14px; }
-@media (max-width: 699px) { body.tide .tide-pmenu { bottom: 96px; } }
+body.tide .tide-pm-empty { padding: 10px 12px; color: #8e8e93; font-size: 13px; }
+@media (max-width: 699px), (pointer: coarse) { body.tide .tide-pmenu { bottom: 64px; } }
 
-/* Settings (M1): main list and submenu share one fixed-height box; the submenu slides in (transform only). */
-body.tide .tide-pmset { width: 340px; }
-body.tide .tide-pmset-panes { position: relative; height: var(--tide-pm-h, 380px); max-height: calc(100vh - 220px); }
-body.tide .tide-pmset-pane { position: absolute; inset: 0; display: flex; flex-direction: column; transition: transform .36s var(--tide-sp), opacity .3s var(--tide-sp); }
+/* Settings (M1): main pane flows naturally (no JS height measurement); submenu slides over it and scrolls inside. */
+body.tide .tide-pmset { width: 284px; }
+body.tide .tide-pmset-panes { position: relative; display: flex; flex-direction: column; max-height: calc(100vh - 120px); overflow: hidden; }
+body.tide .tide-pmset-pane { display: flex; flex-direction: column; transition: transform .22s var(--tide-ease-out, var(--tide-sp)), opacity .18s var(--tide-ease-out, var(--tide-sp)); }
+body.tide .tide-pmset-main { position: relative; flex: 1; min-height: 0; }
 body.tide .tide-pmset-pane .tide-pm-list { flex: 1; min-height: 0; }
-body.tide .tide-pmset-sub { transform: translateX(100%); opacity: 0; pointer-events: none; }
-body.tide .tide-pmset.drill .tide-pmset-main { transform: translateX(-30%); opacity: 0; pointer-events: none; }
+body.tide .tide-pmset-sub { position: absolute; inset: 0; transform: translateX(100%); opacity: 0; pointer-events: none; }
+body.tide .tide-pmset.drill .tide-pmset-main { transform: translateX(-24%); opacity: 0; pointer-events: none; }
 body.tide .tide-pmset.drill .tide-pmset-sub { transform: none; opacity: 1; pointer-events: auto; }
-body.tide .tide-pmset-subhd { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px; font-size: 16px; }
-body.tide .tide-pmset-back { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+body.tide .tide-pmset-subhd { display: flex; align-items: center; gap: 4px; padding: 6px 8px 4px; font-size: 14px; }
+body.tide .tide-pmset-back { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+body.tide .tide-pmset-back .tide-ms { font-size: 20px; }
 body.tide .tide-pmset-back:hover { background: #2a2a2e; }
 
-/* Subtitles (B): smaller, with search, collapsible "In this file" / "Online" sections, Size + Timing footer. */
-body.tide .tide-pmsub { width: 300px; display: flex; flex-direction: column; max-height: min(470px, calc(100vh - 200px)); }
-body.tide .tide-pmsub-search { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; height: 40px; margin: 12px 12px 6px; padding: 0 6px 0 12px; border-radius: 12px; background: #2a2a2e; }
-body.tide .tide-pmsub-search > .tide-ms { font-size: 20px; color: #8e8e93; }
-body.tide .tide-pmsub-search input { flex: 1; min-width: 0; border: 0; background: none; color: #fff; font: 500 14.5px var(--tide-font); outline: none; }
+/* Subtitles: compact local track list + Size / Timing footer. */
+body.tide .tide-pmsub { width: 256px; display: flex; flex-direction: column; max-height: min(360px, calc(100vh - 120px)); }
+body.tide .tide-pmsub-search { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; height: 32px; margin: 8px 8px 2px; padding: 0 4px 0 9px; border-radius: 9px; background: #2a2a2e; }
+body.tide .tide-pmsub-search > .tide-ms { font-size: 17px; color: #8e8e93; }
+body.tide .tide-pmsub-search input { flex: 1; min-width: 0; border: 0; background: none; color: #fff; font: 500 13px var(--tide-font); outline: none; }
 body.tide .tide-pmsub-search input::placeholder { color: #8e8e93; }
-body.tide .tide-pmsub-clear { display: inline-flex; padding: 4px; border: 0; background: none; color: #8e8e93; cursor: pointer; }
+body.tide .tide-pmsub-clear { display: inline-flex; padding: 3px; border: 0; background: none; color: #8e8e93; cursor: pointer; }
+body.tide .tide-pmsub-clear .tide-ms { font-size: 16px; }
 body.tide .tide-pmsub-body { flex: 1 1 auto; min-height: 0; }
-body.tide .tide-pmsub-hd { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 10px 6px 14px; border: 0; border-radius: 10px; background: #141416; color: #8e8e93; font: 800 11.5px var(--tide-font); letter-spacing: .1em; text-align: left; cursor: pointer; }
-body.tide .tide-pmsub-hd:hover { color: #fff; }
-body.tide .tide-pmsub-n { padding: 2px 7px; border-radius: 8px; background: #2a2a2e; color: #d1d1d6; font-size: 11px; letter-spacing: 0; }
-body.tide .tide-pmsub-cur { flex: 1; min-width: 0; text-align: right; color: #d1d1d6; font: 600 12.5px var(--tide-font); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .2s; }
-body.tide .tide-pmsub-hd.col .tide-pmsub-cur { opacity: 1; }
-body.tide .tide-pmsub-hd > .tide-ms { font-size: 20px; transition: transform .3s var(--tide-sp); }
-body.tide .tide-pmsub-hd.col > .tide-ms { transform: rotate(-90deg); }
-body.tide .tide-pmsub-sec { animation: tide-pmsub-in .28s var(--tide-sp); }
-@keyframes tide-pmsub-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-body.tide .tide-pmsub-dl { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 30px; height: 30px; border-radius: 50%; background: #2a2a2e; }
-body.tide .tide-pmsub-dl .tide-ms, body.tide .tide-pmsub-ok, body.tide .tide-pmsub-err { font-size: 20px; }
-body.tide .tide-pmsub-err { color: #ff453a; }
-body.tide .tide-pmsub-foot { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid #2a2a2e; }
-body.tide .tide-pmsub-row { display: flex; align-items: center; gap: 10px; color: #d1d1d6; font: 600 13.5px var(--tide-font); }
+body.tide .tide-pmsub-foot { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; padding: 7px 10px 8px; border-top: 1px solid #2a2a2e; }
+body.tide .tide-pmsub-row { display: flex; align-items: center; gap: 8px; color: #d1d1d6; font: 600 12.5px var(--tide-font); }
 body.tide .tide-pmsub-row > span:first-child { flex: 1; }
-body.tide .tide-pmsub-chips, body.tide .tide-pmsub-step { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; background: #2a2a2e; }
-body.tide .tide-pmsub-chips button { min-width: 30px; height: 26px; border: 0; border-radius: 8px; background: none; color: #d1d1d6; font: 700 12.5px var(--tide-font); cursor: pointer; }
+body.tide .tide-pmsub-chips, body.tide .tide-pmsub-step { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 8px; background: #2a2a2e; }
+body.tide .tide-pmsub-chips button { min-width: 26px; height: 22px; border: 0; border-radius: 6px; background: none; color: #d1d1d6; font: 700 11.5px var(--tide-font); cursor: pointer; }
 body.tide .tide-pmsub-chips button.on { background: #fff; color: #000; }
-body.tide .tide-pmsub-step button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; }
+body.tide .tide-pmsub-step button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; border: 0; border-radius: 6px; background: none; color: #fff; cursor: pointer; }
 body.tide .tide-pmsub-step button:hover { background: #3a3a3c; }
-body.tide .tide-pmsub-step .tide-ms { font-size: 18px; }
-body.tide .tide-pmsub-step output { min-width: 54px; text-align: center; font: 700 12.5px var(--tide-font); font-variant-numeric: tabular-nums; }
+body.tide .tide-pmsub-step .tide-ms { font-size: 16px; }
+body.tide .tide-pmsub-step output { min-width: 46px; text-align: center; font: 700 11.5px var(--tide-font); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { body.tide :is(.tide-pmenu, .tide-pmset-pane) { transition: opacity .15s ease !important; transform: none !important; } }
 /* Stock "Playback info" overlay, restyled as a solid Tide card. */
 body.tide.tide-player-active .playerStats { top: 120px !important; left: var(--tide-pg) !important; right: auto !important; background: var(--tide-surface-floating, #1a1a1e) !important; border-radius: var(--tide-radius-pop, 16px) !important; box-shadow: var(--tide-shadow-pop, 0 0 0 1px #2a2a2e, 0 24px 60px rgba(0,0,0,.6)) !important; color: #d1d1d6 !important; font: 500 13px/1.6 var(--tide-font) !important; z-index: 22 !important; }
 
@@ -281,10 +273,10 @@ body.tide.tide-player-active .playerStats { top: 120px !important; left: var(--t
   body.tide .tide-pc-ctr { gap: 40px; } body.tide .tide-pc-ctr .tide-pc-b { width: 40px; height: 40px; }
   body.tide .tide-pc-ctr .tide-pc-big { width: 54px; height: 54px; } body.tide .tide-pc-ctr .tide-pc-big .tide-ms { font-size: 32px; }
   body.tide .tide-pc-tipimg { width: 128px; }
-  body.tide .tide-pmenu { top: 8px; bottom: 54px; display: flex; flex-direction: column; }
-  body.tide .tide-pmset-panes { flex: 1; height: auto; max-height: none; }
-  body.tide .tide-pmsub { max-height: none; } body.tide .tide-pmsub-search { margin-top: 8px; }
-  body.tide .tide-pm-h6 { padding-top: 12px; } body.tide .tide-pm-opt { padding: 8px 12px; font-size: 14px; }
+  body.tide .tide-pmenu { bottom: 52px; max-height: calc(100vh - 60px); display: flex; flex-direction: column; }
+  body.tide .tide-pmset-panes { flex: 1; max-height: none; }
+  body.tide .tide-pmsub { max-height: calc(100vh - 60px); } body.tide .tide-pmsub-search { margin-top: 6px; }
+  body.tide .tide-pm-h6 { padding-top: 8px; } body.tide .tide-pm-opt { padding: 6px 9px; font-size: 13px; }
   /* The shelf takes the space above the scrubber; the title makes room for it. */
   body.tide .tide-pshelf { bottom: 74px; --tide-cw: 176px; --tide-gap: 10px; --tide-gutter: 16px; }
   body.tide .tide-pshelf .tide-dsec-h h2, body.tide .tide-pshelf .tide-ep-dd { font-size: 14px; }

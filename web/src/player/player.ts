@@ -1,5 +1,5 @@
 import './player.css';
-import { api, jfApiClient } from '../api/client';
+import { jfApiClient } from '../api/client';
 import { invalidate } from '../api/cache';
 import { play } from '../api/actions';
 import { currentLocalVideo, isCasting, isNativeVideoPlayer, stopStock } from '../api/stockPlayback';
@@ -18,10 +18,9 @@ import { attachTouch } from './touch';
 import { pollSession, type NowPlaying } from './session';
 import { applySetting } from './commands';
 import { trackLists } from './tracks';
-import { createStockMenu, createSubOffset } from './stockMenu';
+import { createStockMenu, createSubOffset, type StockMenu, type StockOption } from './stockMenu';
 import { createSettingsMenu } from './settingsMenu';
 import { createSubtitlesMenu, type SubSize } from './subtitlesMenu';
-import { loadOnlineSubs, type OnlineSubs } from './onlineSubs';
 import { loadSegments, type Segments } from './segments';
 import type { TrickplayInfo } from './format';
 import { animator } from '../ui/scrollAnim';
@@ -42,23 +41,39 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
   let next: JfItem | null = null;
   let segments: Segments = { skips: [], credits: null };
   let subSize: SubSize = 'M';
-  let online: OnlineSubs | null = null;
   let pendingAudio: number | undefined;
   let fullItem: JfDetail | null = null;
   let pendingSubs: number | null | undefined;
 
   const pinMenus = () => controls.setPinned(shelf.isOpen() || settings.isOpen() || subs.isOpen());
   const shelf = createShelf((open) => { root.classList.toggle('tide-ps-open', open); pinMenus(); });
-  const stock = createStockMenu(() => host.querySelector<HTMLElement>('.btnVideoOsdSettings'));
-  const subOffset = createSubOffset(stock);
+  const rawStock = createStockMenu(() => host.querySelector<HTMLElement>('.btnVideoOsdSettings'));
+  let cachedRows: StockOption[] | null = null;
+  let rowsInFlight: Promise<StockOption[]> | null = null;
   let suboffsetOk: Promise<boolean> | null = null;
+  const resetStockCache = () => { cachedRows = null; rowsInFlight = null; suboffsetOk = null; };
+  const stock: StockMenu = {
+    ...rawStock,
+    rows: () => {
+      if (cachedRows) return Promise.resolve(cachedRows);
+      return (rowsInFlight ??= rawStock.rows().then(
+        (r) => { cachedRows = r; rowsInFlight = null; return r; },
+        (e) => { rowsInFlight = null; throw e; },
+      ));
+    },
+    pick: async (rowId, optionId) => {
+      await rawStock.pick(rowId, optionId);
+      if (rowId === 'quality') cachedRows = null;
+    },
+  };
+  const subOffset = createSubOffset(stock);
   const tracksNow = () => trackLists(np ? (fullItem && fullItem.Id === np.item.Id ? fullItem : np.item) : null);
   const settings = createSettingsMenu({
     stock,
     audio: () => ({ tracks: tracksNow().audio, current: pendingAudio ?? np?.audioIndex ?? null }),
     pickAudio: (i) => { if (!np) return; pendingAudio = i; void applySetting('audio', String(i), { sessionId: np.sessionId, bridge }); },
     statsOn: () => { const s = document.querySelector('.playerStats'); return !!s && !s.classList.contains('hide'); },
-    openStock: () => bridge.openStock('settings'),
+    openStock: () => { resetStockCache(); bridge.openStock('settings'); },
     onOpenChange: (o) => { root.classList.toggle('tide-pset-open', o); pinMenus(); },
   });
   const subs = createSubtitlesMenu({
@@ -72,8 +87,6 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
       get: subOffset.get,
       set: subOffset.set,
     },
-    online: () => online,
-    onDownloaded: (index) => { void restartWithSubtitle(index); },
     onOpenChange: (o) => { root.classList.toggle('tide-psub-open', o); pinMenus(); },
   });
   const closeMenus = (keep?: 'shelf' | 'set' | 'subs') => {
@@ -102,24 +115,6 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     if (pendingAudio !== undefined && np.audioIndex === pendingAudio) pendingAudio = undefined;
     if (pendingSubs !== undefined && np.subtitleIndex === pendingSubs) pendingSubs = undefined;
     subs.refresh();
-  };
-  /** After an online download: restart at the same position with the new (external) subtitle stream. */
-  const restartWithSubtitle = async (index: number) => {
-    if (!np) return;
-    const pos = bridge.read().position;
-    subs.close();
-    loading.show(np.item.Id);
-    loading.update(1, null, [{ icon: 'download_done', text: 'Subtitles downloaded' }, { icon: 'restart_alt', text: 'Restarting playback' }]);
-    try {
-      await api(`/Sessions/${np.sessionId}/Playing`, { method: 'POST', query: {
-        playCommand: 'PlayNow', itemIds: np.item.Id, startPositionTicks: Math.round(pos * 1e7), subtitleStreamIndex: index,
-        audioStreamIndex: pendingAudio ?? np.audioIndex ?? undefined, mediaSourceId: fullItem?.MediaSources?.[0]?.Id,
-      } });
-      pendingSubs = index;
-      itemKey = ''; // reload the item on the next poll: its streams now include the new subtitle
-    } catch {
-      loading.hide();
-    }
   };
 
   const onItem = async (n: NowPlaying) => {
@@ -152,12 +147,6 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     }, playNext);
     endCard.setNext(next ? { id: next.Id, title: `${next.IndexNumber ?? ''}. ${next.Name}`, runtime: fmtRuntime(next.RunTimeTicks) ?? '', stillId: next.Id } : null, autoplay);
     controls.setSubsVisible(trackLists(full).subtitles.length > 0);
-    online = null;
-    void loadOnlineSubs(it.Id).then((o) => {
-      if (np?.item.Id !== it.Id) return;
-      online = o;
-      controls.setSubsVisible(trackLists(full).subtitles.length > 0 || !!o);
-    });
     menusData();
   };
 
@@ -166,6 +155,8 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     np = n;
     if (n.item.Id !== itemKey) {
       itemKey = n.item.Id;
+      resetStockCache();
+      settings.reset();
       const v0 = bridge.video();
       if (!loading.isOn() && !(v0 && v0.currentTime > 0 && (!v0.paused || v0.readyState >= 2))) { loading.show(n.item.Id); loading.update(1, null, loadingSteps(n.transcode, null)); }
       void onItem(n);

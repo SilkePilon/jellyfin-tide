@@ -1,14 +1,11 @@
-using Jellyfin.Data;
 using Jellyfin.Database.Implementations.Entities;
-using Jellyfin.Database.Implementations.Enums;
 using Jellyfin.Plugin.Tide.Hero;
 using Jellyfin.Plugin.Tide.Models;
 using Jellyfin.Plugin.Tide.Prefs;
 using Jellyfin.Plugin.Tide.Quality;
-using MediaBrowser.Controller.Library;
 using MediaBrowser.Common.Plugins;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Net;
-using MediaBrowser.Controller.Subtitles;
 using MediaBrowser.Model.Plugins;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,10 +24,8 @@ public class TideController : ControllerBase
     private readonly QualityService _quality;
     private readonly UserPrefsStore _prefs;
     private readonly IPluginManager _plugins;
-    private readonly ILibraryManager _library;
-    private readonly ISubtitleManager _subtitles;
 
-    public TideController(IAuthorizationContext auth, IUserManager users, HeroService hero, QualityService quality, UserPrefsStore prefs, IPluginManager plugins, ILibraryManager library, ISubtitleManager subtitles)
+    public TideController(IAuthorizationContext auth, IUserManager users, HeroService hero, QualityService quality, UserPrefsStore prefs, IPluginManager plugins)
     {
         _auth = auth;
         _users = users;
@@ -38,8 +33,6 @@ public class TideController : ControllerBase
         _quality = quality;
         _prefs = prefs;
         _plugins = plugins;
-        _library = library;
-        _subtitles = subtitles;
     }
 
     private static Configuration.PluginConfiguration Cfg => Plugin.Instance!.Configuration;
@@ -85,28 +78,6 @@ public class TideController : ControllerBase
 
         _prefs.Save(user.Id, prefs);
         return LoadPrefs(user);
-    }
-
-    [HttpGet("Subtitles/Capability")]
-    public async Task<ActionResult<SubtitleCapabilityDto>> GetSubtitleCapability([FromQuery] Guid itemId)
-    {
-        var user = await CurrentUser();
-        if (user is null)
-        {
-            return Unauthorized();
-        }
-
-        var item = _library.GetItemById(itemId);
-        if (item is null)
-        {
-            return NotFound();
-        }
-
-        var providers = _subtitles.GetSupportedProviders(item).Select(p => p.Name);
-        return SubtitleCapability.Evaluate(
-            user.HasPermission(PermissionKind.IsAdministrator),
-            user.HasPermission(PermissionKind.EnableSubtitleManagement),
-            providers);
     }
 
     private UserPrefs LoadPrefs(User user) => _prefs.Load(user.Id, Cfg.DefaultRowOrder, Cfg.DefaultHiddenRows);

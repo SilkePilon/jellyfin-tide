@@ -94,6 +94,7 @@ export function initIcons(cfg: ClientConfig): void {
     for (const r of live) if (!live.some((o) => o !== r && o.contains(r))) swapIcons(r);
   };
   new MutationObserver((muts) => {
+    if (document.documentElement.classList.contains('tide-stock-hidden')) return;
     let changed = false;
     for (const m of muts) {
       const root = m.type === 'attributes' ? (m.target as Element).parentElement : m.target as Element;

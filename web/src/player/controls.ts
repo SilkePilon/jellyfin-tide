@@ -152,6 +152,7 @@ export function createControls(deps: ControlsDeps): Controls {
   const onKey = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement | null;
     if (t?.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (t?.closest?.('.tide-pmenu') && (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     const map: Record<string, () => void> = {
       ' ': () => bridge.togglePlay(), k: () => bridge.togglePlay(),

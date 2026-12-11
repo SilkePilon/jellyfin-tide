@@ -43,7 +43,8 @@ function waitFor<T>(find: () => T | null | undefined, timeoutMs: number): Promis
       if (ok) resolve(v as T);
       else reject(new Error('stock sheet timeout'));
     };
-    const check = () => {
+    const check = (muts?: MutationRecord[]) => {
+      if (muts?.length && muts.every((m) => m.target instanceof Element && !!m.target.closest('.tide-player'))) return;
       const v = find();
       if (v) done(true, v);
     };
@@ -65,6 +66,7 @@ const hasDialogEntry = () => !!(history.state as { usr?: { dialogs?: unknown[] }
 
 export function createStockMenu(button: () => HTMLElement | null, timeoutMs = SHEET_TIMEOUT_MS): StockMenu {
   let chain: Promise<unknown> = Promise.resolve();
+  let pending = 0;
   const queued = <T>(fn: () => Promise<T>): Promise<T> => {
     const p = chain.then(fn, fn);
     chain = p.catch(() => undefined);
@@ -73,20 +75,34 @@ export function createStockMenu(button: () => HTMLElement | null, timeoutMs = SH
   const gone = (sheet: Element) => waitFor(() => (!sheet.isConnected || !sheet.matches(OPEN) ? true : null), timeoutMs);
   /** Close without picking, only through the history entry the sheet added itself (never leaves #/video). */
   const dismiss = async (sheet: Element) => {
-    if (sheet.isConnected && sheet.matches(OPEN) && hasDialogEntry()) history.back();
-    await gone(sheet).catch(() => undefined);
+    if (!sheet.isConnected || !sheet.matches(OPEN)) return;
+    if (!hasDialogEntry()) await waitFor(() => (hasDialogEntry() || !sheet.isConnected || !sheet.matches(OPEN) ? true : null), 150).catch(() => undefined);
+    if (!sheet.isConnected || !sheet.matches(OPEN)) return;
+    if (hasDialogEntry()) {
+      history.back();
+      await gone(sheet).catch(() => undefined);
+      return;
+    }
+    const cancel = sheet.querySelector<HTMLElement>('.btnActionSheetCancel');
+    if (cancel) {
+      cancel.click();
+      await gone(sheet).catch(() => undefined);
+    }
   };
   /** One hidden drive: every sheet it opened and left open is dismissed afterwards. */
-  const drive = <T>(fn: (track: (s: Element) => Element) => Promise<T>): Promise<T> => queued(async () => {
-    const mine: Element[] = [];
-    document.documentElement.classList.add('tide-stock-hidden');
-    try {
-      return await fn((s) => { mine.push(s); return s; });
-    } finally {
-      for (const s of mine.reverse()) await dismiss(s);
-      document.documentElement.classList.remove('tide-stock-hidden');
-    }
-  });
+  const drive = <T>(fn: (track: (s: Element) => Element) => Promise<T>): Promise<T> => {
+    pending++;
+    return queued(async () => {
+      const mine: Element[] = [];
+      document.documentElement.classList.add('tide-stock-hidden');
+      try {
+        return await fn((s) => { mine.push(s); return s; });
+      } finally {
+        for (const s of mine.reverse()) await dismiss(s);
+        if (--pending === 0) document.documentElement.classList.remove('tide-stock-hidden');
+      }
+    });
+  };
   const openMain = async (): Promise<Element> => {
     const before = openSheets();
     const b = button();

@@ -73,8 +73,10 @@ const domListeners = new Set<() => void>();
 let sharedObs: MutationObserver | null = null;
 
 function isRelevantMutation(m: MutationRecord): boolean {
+  if (document.documentElement.classList.contains('tide-stock-hidden')) return false;
   const t = m.target;
   if (!(t instanceof Element)) return false;
+  if (t.closest('.dialogContainer, .dialogBackdrop')) return false;
   if (m.type === 'attributes') {
     // Only care about `.hide` / view-visibility class changes on stock page hosts, never body/html or Tide elements.
     if (t === document.body || t === document.documentElement || t.closest(TIDE_OWN)) return false;
@@ -201,7 +203,10 @@ export function initTakeover(t: Takeover, cfg: ClientConfig): () => void {
     });
   }
 
-  const unsubscribe = onLocationChange(() => void sync());
+  const unsubscribe = onLocationChange(() => {
+    if (document.documentElement.classList.contains('tide-stock-hidden')) return;
+    void sync();
+  });
   const stopDom = subscribeDom(schedule);
   void sync();
 

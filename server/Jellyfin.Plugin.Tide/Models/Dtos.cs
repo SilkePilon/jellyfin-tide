@@ -93,10 +93,6 @@ public sealed record LoginConfigDto(
     public static LoginConfigDto Disabled { get; } = new(false, null, Array.Empty<LoginPosterDto>());
 }
 
-public sealed record SubtitleCapabilityDto(
-    [property: JsonPropertyName("canSearch")] bool CanSearch,
-    [property: JsonPropertyName("providers")] string[] Providers);
-
 public sealed record HomeResponse(
     [property: JsonPropertyName("hero")] IReadOnlyList<HeroItemDto> Hero,
     [property: JsonPropertyName("prefs")] UserPrefs Prefs,
