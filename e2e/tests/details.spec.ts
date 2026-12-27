@@ -71,7 +71,10 @@ test('hovered cards are not clipped; chevron glides to a card edge', async ({ pa
   expect(box!.y).toBeGreaterThanOrEqual(track!.y);
   // chevron motion on a home row with enough cards
   await page.goto('/web/#/home');
-  const row = page.locator('.tide-row-scroller.can-next').first();
+  // One fixed row: at its end it is no longer `.can-next`, and that selector would move on to the next row.
+  const id2 = await page.locator('section.tide-row:has(.tide-row-scroller.can-next)').first().getAttribute('data-row');
+  const row = page.locator(`section[data-row="${id2}"] .tide-row-scroller`);
+  await row.scrollIntoViewIfNeeded();
   await row.hover();
   const next = row.locator('.tide-row-chev-next');
   await expect(next).toHaveCSS('opacity', '1');
@@ -86,22 +89,20 @@ test('hovered cards are not clipped; chevron glides to a card edge', async ({ pa
   const aligned = await t.evaluate((el) => {
     const pad = parseFloat(getComputedStyle(el).paddingLeft);
     const left = el.getBoundingClientRect().left + pad;
+    if (el.scrollLeft >= el.scrollWidth - el.clientWidth - 2) return true; // the row's end
     return [...el.children].some((c) => Math.abs(c.getBoundingClientRect().left - left) < 2);
   });
   expect(aligned).toBe(true);
 });
 
-test('a mouse-wheel notch scrolls the page over several frames', async ({ page }, info) => {
+test('a mouse-wheel notch scrolls the page by its own distance (native scrolling)', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'wheel');
   await login(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.mouse.move(700, 500);
   await page.mouse.wheel(0, 100);
-  await page.waitForTimeout(60);
-  const early = await page.evaluate(() => window.scrollY);
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(660);
   const late = await page.evaluate(() => window.scrollY);
-  expect(early).toBeLessThan(late);
   expect(Math.abs(late - 100)).toBeLessThan(8);
 });
 

@@ -15,6 +15,21 @@ async function authHeaders(request: APIRequestContext) {
   return { Authorization: `${CLIENT}, Token="${token}"` };
 }
 
+/** Put movies in Continue Watching, so Home has landscape cards whatever the library's state. Resolves to an undo. */
+async function withContinueWatching(request: APIRequestContext, count = 3) {
+  const h = await authHeaders(request);
+  const all = (await (await request.get('/Items?Recursive=true&IncludeItemTypes=Movie&SortBy=RunTime&SortOrder=Descending', { headers: h })).json()).Items as { Id: string; RunTimeTicks: number }[];
+  const items = all.slice(0, count);
+  const set = async (ticks: (i: { RunTimeTicks: number }) => number) => {
+    for (const i of items) {
+      const r = await request.post(`/UserItems/${i.Id}/UserData`, { headers: h, data: { PlaybackPositionTicks: Math.round(ticks(i)), Played: false } });
+      expect(r.ok()).toBe(true);
+    }
+  };
+  await set((i) => i.RunTimeTicks * 0.4);
+  return () => set(() => 0);
+}
+
 test('home renders hero and rows', async ({ page }) => {
   await login(page);
   await expect(page.locator('body')).toHaveClass(/tide-theme/);
@@ -22,23 +37,24 @@ test('home renders hero and rows', async ({ page }) => {
   await expect(page.locator('section.tide-row:not([hidden])').first()).toBeVisible();
 });
 
-test('wide card: no text under it; hover reveals readable info + actions and is not clipped (desktop)', async ({ page }, info) => {
+test('wide card: no text under it; hover reveals readable info + actions and is not clipped (desktop)', async ({ page, request }, info) => {
   test.skip(info.project.name !== 'desktop');
-  await login(page);
-  // Rows lazy-load near the viewport; how far down this one starts depends on the library state (Next Up etc.).
-  await page.locator('section[data-row="latestMovies"]').scrollIntoViewIfNeeded();
-  const card = page.locator('section[data-row="latestMovies"] .tide-wide').nth(1);
-  await card.scrollIntoViewIfNeeded();
-  await expect(page.locator('.tide-card-title, .tide-card-sub')).toHaveCount(0);
-  await expect(card.locator('.tide-wide-info')).toHaveCSS('opacity', '0');
-  await card.hover();
-  await expect(card.locator('.tide-wide-info')).toHaveCSS('opacity', '1');
-  await expect(card.locator('.tide-fav-toggle')).toHaveCSS('opacity', '1');
-  await page.waitForTimeout(500); // hover transition settles
-  // The scaled card + 3px ring stays inside the track's visible box (the 0.1.0 clipping bug).
-  const [c, t] = await Promise.all([card.boundingBox(), card.locator('xpath=ancestor::div[contains(@class,"tide-row-track")]').boundingBox()]);
-  expect(c!.y - 3).toBeGreaterThanOrEqual(t!.y);
-  expect(c!.y + c!.height + 3).toBeLessThanOrEqual(t!.y + t!.height);
+  const undo = await withContinueWatching(request);
+  try {
+    await login(page);
+    const card = page.locator('section[data-row="continue"] .tide-wide').nth(1);
+    await card.scrollIntoViewIfNeeded();
+    await expect(page.locator('.tide-card-title, .tide-card-sub')).toHaveCount(0);
+    await expect(card.locator('.tide-wide-info')).toHaveCSS('opacity', '0');
+    await card.hover();
+    await expect(card.locator('.tide-wide-info')).toHaveCSS('opacity', '1');
+    await expect(card.locator('.tide-fav-toggle')).toHaveCSS('opacity', '1');
+    await page.waitForTimeout(500); // hover transition settles
+    // The scaled card + 3px ring stays inside the track's visible box (the 0.1.0 clipping bug).
+    const [c, t] = await Promise.all([card.boundingBox(), card.locator('xpath=ancestor::div[contains(@class,"tide-row-track")]').boundingBox()]);
+    expect(c!.y - 3).toBeGreaterThanOrEqual(t!.y);
+    expect(c!.y + c!.height + 3).toBeLessThanOrEqual(t!.y + t!.height);
+  } finally { await undo(); }
 });
 
 test('row scrolling: chevron pages, drag scrolls without opening details (desktop)', async ({ page }, info) => {
@@ -65,19 +81,23 @@ test('row scrolling: chevron pages, drag scrolls without opening details (deskto
   expect(await page.evaluate(() => location.hash)).toBe(hash);
 });
 
-test('cards per row adapt to window width', async ({ browser }, info) => {
+test('cards per row adapt to window width', async ({ browser, request }, info) => {
   test.skip(info.project.name !== 'desktop');
-  for (const [w, n] of [[1920, 4.4], [1440, 3.4], [1200, 2.6], [900, 1.6]] as const) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
-    const page = await ctx.newPage();
-    await login(page);
-    const cw = await page.locator('.tide-wide').first().evaluate((c) => c.getBoundingClientRect().width);
-    // n cards incl. the peek fit the viewport minus gutters (±6%)
-    const gutter = w < 700 ? 16 : 56;
-    const expected = (w - 2 * gutter - 22 * (n - 1.4)) / n;
-    expect(Math.abs(cw - expected) / expected).toBeLessThan(0.06);
-    await ctx.close();
-  }
+  test.setTimeout(120_000); // four sign-ins
+  const undo = await withContinueWatching(request);
+  try {
+    for (const [w, n] of [[1920, 4.4], [1440, 3.4], [1200, 2.6], [900, 1.6]] as const) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: 900 } });
+      const page = await ctx.newPage();
+      await login(page);
+      const cw = await page.locator('section[data-row="continue"] .tide-wide').first().evaluate((c) => c.getBoundingClientRect().width);
+      // n cards incl. the peek fit the viewport minus gutters (±6%)
+      const gutter = w < 700 ? 16 : 56;
+      const expected = (w - 2 * gutter - 22 * (n - 1.4)) / n;
+      expect(Math.abs(cw - expected) / expected).toBeLessThan(0.06);
+      await ctx.close();
+    }
+  } finally { await undo(); }
 });
 
 test('Discover section is gone (removed in 0.4.3)', async ({ page }) => {
@@ -88,11 +108,19 @@ test('Discover section is gone (removed in 0.4.3)', async ({ page }) => {
 
 test('new this week bento shows NEW tiles (desktop)', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop');
+  // The fixture's files are older than a week: report them as added now.
+  await page.route(/\/Items\?.*SortBy=(DateCreated|DateLastContentAdded)/, async (r) => {
+    const res = await r.fetch();
+    const j = await res.json();
+    for (const i of j.Items ?? []) i.DateCreated = i.DateLastContentAdded = new Date().toISOString();
+    await r.fulfill({ response: res, json: j });
+  });
   await login(page);
   const sec = page.locator('section[data-row="newThisWeek"]');
   await sec.scrollIntoViewIfNeeded();
   await expect(sec.locator('.tide-bento-tile').first()).toBeVisible({ timeout: 15_000 });
   expect(await sec.locator('.tide-bento-tile').count()).toBeGreaterThanOrEqual(3);
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // rows further down may still be loading
 });
 
 test('favourite keeps a grey button; only the heart turns red (desktop)', async ({ page, request }, info) => {
@@ -150,7 +178,8 @@ test('edit home: hide a row persists after reload', async ({ page, request }, in
     await page.getByRole('button', { name: /Edit home/ }).click();
     const box = page.locator('.tide-edit-panel .tide-edit-item').filter({ hasText: 'Something different' }).locator('input[type=checkbox]');
     await expect(box).toBeChecked();
-    await box.uncheck();
+    await box.locator('xpath=ancestor::*[contains(@class,"tide-edit-item")]').locator('.tide-switch-track').click(); // the styled switch covers the checkbox
+    await expect(box).not.toBeChecked();
     // Reload only after the PUT landed (reloading earlier races the save and flakes).
     await Promise.all([
       page.waitForResponse((r) => r.url().includes('/Tide/UserPrefs') && r.request().method() === 'PUT'),
@@ -254,15 +283,17 @@ test('hero favourite toggle reflects state (desktop)', async ({ page, request },
   await expect(page.locator('.tide-hero-slide.on button[aria-label="Watchlist"]')).toHaveCount(0);
   const before = await fav.getAttribute('aria-pressed');
   const id = await page.locator('.tide-hero-slide.on').evaluate(() => (window as any).ApiClient.getCurrentUserId() as string);
-  const heroId = (await (await request.get('/Tide/Home', { headers: h })).json()).hero[0].id as string;
+  // Which item shows first changes every day: take the one the click is about.
+  let heroId = '';
   try {
-    await fav.click();
+    const [saved] = await Promise.all([page.waitForRequest((r) => r.url().includes('/UserFavoriteItems/')), fav.click()]);
+    heroId = /UserFavoriteItems\/([^?]+)/.exec(saved.url())![1]!;
     await expect(fav).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true');
     await expect
       .poll(async () => (await (await request.get(`/Items/${heroId}?userId=${id}`, { headers: h })).json()).UserData.IsFavorite)
       .toBe(before !== 'true');
   } finally {
-    await request.fetch(`/UserFavoriteItems/${heroId}?userId=${id}`, { method: before === 'true' ? 'POST' : 'DELETE', headers: h });
+    if (heroId) await request.fetch(`/UserFavoriteItems/${heroId}?userId=${id}`, { method: before === 'true' ? 'POST' : 'DELETE', headers: h });
   }
 });
 
@@ -342,10 +373,10 @@ test('row title link and details route open real pages (desktop)', async ({ page
   await expect(page.locator('#moviesPage:not(.hide) .card').first()).toBeVisible({ timeout: 15_000 });
 
   await page.goBack();
-  await page.waitForSelector('section[data-row="latestMovies"] .tide-wide');
-  const card = page.locator('section[data-row="latestMovies"] .tide-wide').first();
+  await page.waitForSelector('section[data-row="latestMovies"] .tide-poster');
+  const card = page.locator('section[data-row="latestMovies"] .tide-poster').first();
   const id = await card.getAttribute('data-id');
-  await card.locator('.tide-wide-art').click({ position: { x: 40, y: 20 } }); // card click -> ROUTES.details
+  await card.locator('.tide-poster-art').click({ position: { x: 40, y: 20 } }); // card click -> ROUTES.details
   await expect.poll(() => new URL(page.url()).hash).toBe(`#/details?id=${id}`);
   await expect(page.locator('.itemDetailPage:not(.hide), #itemDetailPage:not(.hide)').first()).toBeVisible({ timeout: 15_000 });
   // Tide's details page replaces the stock one (which is never shown, not even briefly).
@@ -355,11 +386,11 @@ test('row title link and details route open real pages (desktop)', async ({ page
 test('back from a details page returns to the same Home scroll position; a fresh visit starts at the top (desktop)', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop');
   await login(page);
-  await page.waitForSelector('.tide-home .tide-wide');
+  await page.waitForSelector('.tide-home .tide-card');
   await page.mouse.move(700, 450);
-  // Wheel down until a wide card sits fully in view (where that is depends on which rows the library fills).
+  // Wheel down until a card sits fully in view (where that is depends on which rows the library fills).
   const find = () => page.evaluate(() => {
-    for (const c of document.querySelectorAll('section.tide-row .tide-wide')) {
+    for (const c of document.querySelectorAll('section.tide-row :is(.tide-wide, .tide-poster)')) {
       const r = c.getBoundingClientRect();
       if (r.top > 200 && r.bottom < innerHeight - 50 && r.left > 0 && r.left < 900) return { x: r.left + 40, y: r.top + 20 };
     }
@@ -400,7 +431,11 @@ test('playing trailer: no masks on the video layer and the ambient glow fades ou
   });
   const before = await read();
   expect(before.mask).not.toBe('none');
-  await page.evaluate(() => document.querySelector('.tide-hero-slide.on')!.classList.add('vidon', 'vidplay'));
+  // What hero.ts sets while a trailer really plays.
+  await page.evaluate(() => {
+    document.querySelector('.tide-hero-slide.on')!.classList.add('vidon', 'vidplay');
+    document.querySelector('.tide-home')!.classList.add('tide-vidplay');
+  });
   await expect.poll(async () => (await read()).mask).toBe('none');
   await expect.poll(async () => Number((await read()).ambient ?? 0), { timeout: 3000 }).toBe(0);
 });

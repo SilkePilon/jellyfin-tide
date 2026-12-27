@@ -32,7 +32,7 @@ test('the subtitle picked on the details page is the one that plays', async ({ p
   const pill = page.locator('#itemDetailPage:not(.hide) .tide-dh-subs');
   await expect(pill).toBeVisible();
   await pill.click();
-  await page.locator('.tide-dh-subswrap .tide-pop [role=menuitem]', { hasText: 'English' }).first().click();
+  await page.locator('.tide-pop [role=menuitem]', { hasText: 'English' }).first().click();
   await expect(pill).toContainText('English');
   await page.locator('#itemDetailPage:not(.hide) .tide-dh-primary').click();
   await page.waitForFunction(() => { const v = document.querySelector('video'); return !!v && v.currentTime > 0.5; }, null, { timeout: 60_000 });

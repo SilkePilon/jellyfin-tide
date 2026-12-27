@@ -133,6 +133,7 @@ test('episodes shelf plays another episode; settings lists real streams', async 
 
 test('countdown card appears at the credits and starts the next episode', async ({ page, request }, info) => {
   test.skip(info.project.name === 'phone', 'desktop');
+  test.setTimeout(150_000); // plays an episode's end and starts the next
   const a = await auth(request);
   const cfgUrl = `/Plugins/${PLUGIN_ID}/Configuration`;
   const original = await (await request.get(cfgUrl, { headers: a.headers })).json();
@@ -245,6 +246,43 @@ test('shelf keeps full-size cards in long seasons; back button leaves the player
   await expect(page.locator('.tide-player')).toHaveCount(0);
 });
 
+test('vertical wheel over the episode shelf moves card by card and never touches the volume', async ({ page, request }, info) => {
+  test.skip(info.project.name === 'phone', 'desktop');
+  const id = await firstEpisode(request);
+  await login(page);
+  await startPlayback(page, id);
+  await page.mouse.move(700, 450);
+  await page.keyboard.press('e');
+  await expect(page.locator('.tide-pshelf.open .tide-wide').first()).toBeVisible();
+  await page.evaluate(() => { const t = document.querySelector('.tide-pshelf .tide-row-track')!; const c = t.firstElementChild!; for (let i = 0; i < 20; i++) t.append(c.cloneNode(true)); });
+  await page.waitForTimeout(700); // the shelf slides up
+  const track = page.locator('.tide-pshelf .tide-row-track');
+  // Card edges the row may rest on, and where it is now, in cards.
+  const at = () => track.evaluate((t) => t.scrollLeft / ((t.children[1] as HTMLElement).offsetLeft - (t.children[0] as HTMLElement).offsetLeft));
+  const volume = () => page.evaluate(() => document.querySelector('video')!.volume);
+  const v0 = await volume();
+  const start = await at();
+  const box = (await track.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // A mouse, one notch at a time: used to be snapped straight back after every notch.
+  let last = start;
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.wheel(0, 120);
+    await page.waitForTimeout(700);
+    const now = await at();
+    expect(now).toBeGreaterThan(last + 0.9);
+    expect(Math.abs(now - Math.round(now))).toBeLessThan(0.02);
+    last = now;
+  }
+  // A trackpad: many small steps, then at rest on a card.
+  for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, -12); await page.waitForTimeout(16); }
+  await page.waitForTimeout(700);
+  const back = await at();
+  expect(back).toBeLessThan(last - 0.9);
+  expect(Math.abs(back - Math.round(back))).toBeLessThan(0.02);
+  expect(await volume()).toBe(v0);
+});
+
 test('movies: no Episodes or Next episode buttons in the player', async ({ page, request }, info) => {
   test.skip(info.project.name === 'phone', 'desktop');
   const a = await auth(request);
@@ -282,7 +320,7 @@ test('settings menu drives the default player: speed, aspect ratio, playback inf
   await expect(page.locator('.actionSheet.opened')).toHaveCount(0);
 });
 
-test('subtitles menu: filter, pick, Timing drives the stock offset', async ({ page, request }, info) => {
+test('subtitles menu: pick, Timing drives the stock offset', async ({ page, request }, info) => {
   test.skip(info.project.name === 'phone', 'desktop');
   const id = await firstEpisode(request);
   await login(page);
@@ -292,9 +330,7 @@ test('subtitles menu: filter, pick, Timing drives the stock offset', async ({ pa
   const menu = page.locator('.tide-pmsub.open');
   await expect(menu).toBeVisible();
   await expect(menu.locator('[data-sub]').nth(1)).toBeVisible();
-  await menu.locator('input').fill('zzz');
-  await expect(menu.locator('.tide-pm-empty')).toContainText('zzz');
-  await menu.locator('input').fill('');
+  await expect(menu.locator('.tide-pmsub-search')).toBeHidden(); // only with many tracks
   await menu.locator('[data-sub]').nth(1).click();
   await expect(menu.locator('[data-sub]').nth(1)).toHaveClass(/\bon\b/);
   await menu.locator('[data-sync="1"]').click();
