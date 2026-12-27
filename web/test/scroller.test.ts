@@ -103,3 +103,14 @@ test('arrow keys move focus to the neighbouring card', () => {
   expect(document.activeElement).toBe(cards[1]);
   s.el.remove();
 });
+
+test('a row that is still loading has no chevrons, however wide its placeholders are', () => {
+  const s = createScroller('x');
+  s.track.innerHTML = '<div class="tide-row-skeleton"></div>';
+  sized(s.track, 2000, 800);
+  s.sync();
+  expect(s.el.classList.contains('can-next')).toBe(false);
+  s.track.innerHTML = '<a class="tide-card"></a>';
+  s.sync();
+  expect(s.el.classList.contains('can-next')).toBe(true);
+});

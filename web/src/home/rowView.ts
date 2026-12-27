@@ -16,6 +16,18 @@ function card(def: RowDef, item: JfItem, ctx: RowContext): HTMLElement {
   });
 }
 
+/** Cache key of a row's items. Keyed by title too: genre rows change genre between visits unless pinned. */
+export function rowKey(def: RowDef, ctx: RowContext): string {
+  return def.kind === 'custom' ? `row:${def.id}` : `row:${def.id}:${def.title(ctx)}`;
+}
+
+/** Fetch a row's items before it is rendered (same cache entry): it then appears complete, with no skeleton. */
+export function warmRow(def: RowDef, ctx: RowContext): void {
+  if (def.title(ctx)) void cached(rowKey(def, ctx), HOME_TTL, () => def.fetch(ctx)).catch(() => {});
+}
+
+const SKELETONS = 6;
+
 export interface RenderedRow { el: HTMLElement; dispose(): void }
 
 /** Renders a lazy section. `dispose` disconnects its observers (call before rebuilding / on unmount). */
@@ -32,8 +44,7 @@ export function renderRow(def: RowDef, ctx: RowContext): RenderedRow {
   if (!titleText) section.hidden = true;
   let disposed = false;
 
-  // Keyed by title too: genre rows change genre between visits unless pinned.
-  const key = `row:${def.id}:${titleText}`;
+  const key = rowKey(def, ctx);
   const show = (list: JfItem[]) => {
     if (!list.length) {
       section.hidden = true;
@@ -45,7 +56,7 @@ export function renderRow(def: RowDef, ctx: RowContext): RenderedRow {
   };
   const load = async () => {
     const skCls = def.kind === 'poster' ? 'tide-row-skeleton tide-row-skeleton-poster' : 'tide-row-skeleton';
-    track.replaceChildren(h('div', { class: skCls }));
+    track.replaceChildren(...Array.from({ length: SKELETONS }, () => h('div', { class: skCls, 'aria-hidden': 'true' })));
     try {
       const list = await cached(key, HOME_TTL, () => def.fetch(ctx));
       if (disposed) return;

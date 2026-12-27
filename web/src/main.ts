@@ -16,6 +16,8 @@ import { preloadFonts, readHint, release, releaseAll, saveHint, startBootCloak, 
 import { onLocationChange } from './router/location';
 import { ROUTES } from './router/selectors';
 import { homeData, prefetchHome } from './home/home';
+import { initLiveData } from './api/live';
+import { initWarmOnHover } from './details/warm';
 
 export const TIDE_VERSION = '0.8.3';
 
@@ -54,7 +56,7 @@ export async function boot(): Promise<void> {
   const stopWatch = onLocationChange(() => { if (!wouldTakeOver(readHint())) release('boot'); });
   try {
     const session = await waitForSession(10000);
-    if (!session) { releaseAll(); return; } // stock UI untouched
+    if (!session) { document.body.classList.remove('tide', 'tide-theme'); releaseAll(); return; } // stock UI untouched
     let cfg: ClientConfig;
     try {
       cfg = await loadConfig();
@@ -94,6 +96,8 @@ registerFeature((cfg) => void initRouter(cfg));
 registerFeature(() => void initTabbar());
 registerFeature((cfg) => void initSearch(cfg));
 registerFeature((cfg) => void initSwitchProfile(cfg));
+registerFeature(() => void initLiveData());
+registerFeature((cfg) => { if (cfg.enableDetails !== false) initWarmOnHover(); });
 
 if (typeof window !== 'undefined' && !(window as unknown as { __TIDE_TEST__?: boolean }).__TIDE_TEST__) {
   startBootCloak();
@@ -102,6 +106,10 @@ if (typeof window !== 'undefined' && !(window as unknown as { __TIDE_TEST__?: bo
   initLogin();
   // Cold start on Home: start Home's data now with the stored login, not seconds later once jellyfin-web is up.
   const early = earlySession();
+  // Signed in with the config of the last visit at hand: style the page from its first paint, instead of painting
+  // jellyfin-web's own bar and restyling it once its session is up.
+  const known = cachedConfig();
+  if (early && known?.version === TIDE_VERSION) document.body.classList.add('tide', ...(known.enableTheme ? ['tide-theme'] : []));
   if (early && readHint().home && ROUTES.isHome()) prefetchHome(early);
   void boot();
 }

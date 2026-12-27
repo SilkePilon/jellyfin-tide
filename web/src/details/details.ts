@@ -3,7 +3,7 @@ import { imageUrl } from '../api/client';
 import { getEpisodes, getItem, getNextUp, getResumeEpisode, getSeasons, type JfDetail, type JfSource } from '../api/item';
 import { h } from '../ui/dom';
 import { createAmbient } from '../ui/ambient';
-import { backdropOf, chain, heroWidth, sources } from '../ui/images';
+import { backdropOf, chain, pageBackdrops } from '../ui/images';
 import { ROUTES, SELECTORS } from '../router/selectors';
 import type { Takeover } from '../router/hook';
 import { renderHeader } from './header';
@@ -12,6 +12,7 @@ import { renderEpisodes } from './episodes';
 import { renderCast } from './cast';
 import { renderSimilar } from './similar';
 import { renderAbout } from './about';
+import { warmDetails } from './warm';
 import { chooseNextUp, defaultSeason, epLabel, nextInSeason, sortSeasons } from './logic';
 import type { ClientConfig, JfItem, Quality } from '../types';
 
@@ -49,7 +50,7 @@ export async function mountDetails(host: HTMLElement, _cfg: ClientConfig, loc: L
   const header = renderHeader(item);
   // Same background system as the home hero: a sharp backdrop at the top that dissolves (mask) into the ambient glow.
   const bgImg = h('img', { class: 'tide-dbg-img', alt: '', fetchpriority: 'high' }) as HTMLImageElement;
-  const hasBg = chain(bgImg, sources([backdropOf(item, heroWidth()), item.Type === 'Episode' ? item.SeriesId ?? item.Id : item.Id, 'Backdrop/0', heroWidth()]), () => bgImg.remove());
+  const hasBg = chain(bgImg, pageBackdrops(item), () => bgImg.remove());
   const bg = h('div', { class: 'tide-dbg', 'aria-hidden': 'true' }, hasBg ? bgImg : null, h('div', { class: 'tide-dbg-shade' }));
   const root = h('div', { class: 'tide-details' }, ambient.el, bg, header.el);
   host.prepend(root);
@@ -151,5 +152,6 @@ export const DETAILS_TAKEOVER: Takeover = {
   matches: (cfg, loc) => cfg.enableDetails !== false && ROUTES.isDetails(loc),
   key: (loc) => ROUTES.detailsParams(loc)?.get('id') ?? '',
   findHost: () => document.querySelector<HTMLElement>(SELECTORS.detailsHost),
+  warm: (loc) => { const id = ROUTES.detailsParams(loc)?.get('id'); if (id) void warmDetails(id); },
   mount: mountDetails,
 };

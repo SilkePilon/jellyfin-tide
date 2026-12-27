@@ -8,7 +8,7 @@ A streaming-app theme for Jellyfin 12.4+ (Modern web layout). Works in the brows
 - **Detail pages** for movies, series and episodes: floating poster/still, next-up strip, season dropdown, cast, more like this, your file's quality, and a subtitle picker next to Play.
 - **Casting:** Play uses the player you picked in the cast menu (Chromecast, another device), through jellyfin-web's own player. While casting the phone shows Jellyfin's remote page with play/pause, seek, audio and subtitles. When that player can't be reached (an unknown jellyfin-web build), Tide falls back to asking the server to start playback in this browser.
 - **Player:** Tide's own controls over Jellyfin's player.
-  - an episodes shelf
+  - an episodes shelf (scroll with the wheel, or ←/→ and Enter)
   - a settings menu with every option the default player offers on that device (audio, quality, speed, aspect ratio, repeat, playback info)
   - a subtitles menu with search, size, timing and, with a subtitle provider such as OpenSubtitles, online download
   - a "You're watching" pause screen

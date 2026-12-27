@@ -3,7 +3,7 @@ import { ROUTES } from '../router/selectors';
 import { dailyRng, seededShuffle, tieredRotate } from './freshness';
 import type { JfItem, RowId, UserPrefs } from '../types';
 import { ROW_IDS } from '../types';
-export { renderRow } from './rowView';
+export { renderRow, warmRow } from './rowView';
 
 export interface RowContext {
   userId: string;

@@ -65,6 +65,8 @@ body.tide .tide-pshelf .tide-dsec { margin: 0; }
    flex shorthand is invalid and cards shrink to fit (squashed shelf with many episodes). */
 body.tide .tide-pshelf { --tide-cw: 330px; --tide-gap: 18px; }
 body.tide .tide-player.tide-ps-open .tide-pc-shade { background: linear-gradient(0deg, rgba(0,0,0,.95), rgba(0,0,0,.6) 55%, rgba(0,0,0,.1) 85%); }
+/* The end card sits where the shelf opens. */
+body.tide .tide-player.tide-ps-open .tide-end { opacity: 0 !important; pointer-events: none !important; visibility: hidden; }
 body.tide .tide-player.tide-ps-open .tide-pc-skip { opacity: 0 !important; pointer-events: none !important; }
 /* S3 settings sheet */
 /* Subtitle size (rendered subtitles) */
@@ -283,6 +285,7 @@ body.tide.tide-player-active .playerStats { top: 120px !important; left: var(--t
   body.tide .tide-pshelf .tide-row-track { padding-top: 12px; padding-bottom: 14px; }
   /* Small cards: the card itself plays, so its Play/♥ buttons go and the text gets the full width. */
   body.tide .tide-pshelf .tide-wide-acts { display: none; }
+  body.tide .tide-pshelf .tide-ep-more { padding: 10px; } body.tide .tide-pshelf .tide-ep-more-n { font-size: 14px; }
   body.tide .tide-pshelf :is(.tide-wide-info, .tide-wide-ep) { left: 10px; right: 10px; bottom: 9px; gap: 1px; }
   body.tide .tide-pshelf :is(.tide-wide-title, .tide-wide-ep-n) { font-size: 13px; } body.tide .tide-pshelf .tide-wide-sub { font-size: 11px; }
   body.tide .tide-pshelf .tide-wide-ep-k { font-size: 9.5px; }

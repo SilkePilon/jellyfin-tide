@@ -35,6 +35,8 @@ export function renderEpisodes(seriesId: string, sorted: JfItem[], startIdx: num
     const up = nextInSeason(eps, next);
     const tagFor = (e: JfItem) => opts?.current ? (e.Id === opts.current.id ? opts.current.tag : null) : episodeTag(e, next && next.Id === up?.Id ? next : null);
     track.replaceChildren(...eps.map((e) => wideCard(e, { episode: { tag: tagFor(e), synopsis: opts?.synopsis } })));
+    const after = sorted[cur + 1];
+    if (after && eps.length) track.append(nextSeasonTile(after, cur + 1));
     scroller.sync();
     const ci = opts?.current ? eps.findIndex((e) => e.Id === opts.current!.id) : -1;
     const i = ci >= 0 ? Math.max(0, ci - 1) : rowStartIndex(eps, next);
@@ -45,6 +47,14 @@ export function renderEpisodes(seriesId: string, sorted: JfItem[], startIdx: num
     };
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go); else go();
   };
+
+  /** Ends a season's row: goes straight to the next one instead of a trip back to the season menu. */
+  const nextSeasonTile = (s: JfItem, i: number) => h('button', {
+    class: 'tide-ep-more', type: 'button', onclick: (e: Event) => { e.stopPropagation(); if (!track.dataset.tideDragged) void pick(i); },
+    // Have it ready by the time it is clicked.
+    onpointerenter: () => void getEpisodes(seriesId, s.Id).catch(() => {}),
+  }, h('span', { class: 'tide-ep-more-k' }, 'NEXT SEASON'), h('span', { class: 'tide-ep-more-n' }, s.Name, icon('chevron_right')),
+  s.ChildCount ? h('span', { class: 'tide-ep-more-c' }, `${s.ChildCount} episode${s.ChildCount === 1 ? '' : 's'}`) : null);
 
   const pick = async (i: number) => {
     if (i === cur) return;

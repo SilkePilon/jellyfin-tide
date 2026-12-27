@@ -8,7 +8,7 @@ import { createAmbient } from '../ui/ambient';
 import { openEditPanel } from './editPanel';
 import { restoreScroll, savedHomeScroll, trackHomeScroll } from './scrollMemory';
 import { SELECTORS } from '../router/selectors';
-import { pickGenres, renderRow, ROWS, visibleRows } from './rows';
+import { pickGenres, renderRow, ROWS, visibleRows, warmRow } from './rows';
 import type { RowContext } from './rows';
 import { dailyRng, rotateHero } from './freshness';
 import type { ClientConfig, HomeResponse, JfItem, UserPrefs } from '../types';
@@ -37,13 +37,26 @@ export function homeData(session: Session | null = getSession()): Promise<[HomeR
   ]);
 }
 
+function rowContext(userId: string, prefs: UserPrefs, newDays: number, genres: string[], recent: JfItem | null, hero: { id: string }[]): RowContext {
+  return {
+    userId, prefs, newDays, genres, becauseOf: recent,
+    picked: pickGenres(prefs, genres, dailyRng(userId, 'home-genres')), heroIds: new Set(hero.map((it) => it.id)),
+  };
+}
+
+/** Rows visible without scrolling. Loaded with the hero, so they appear with it instead of popping in after. */
+const FIRST_ROWS = 3;
+const warmFirstRows = (ctx: RowContext): void => visibleRows(ctx.prefs).slice(0, FIRST_ROWS).forEach((id) => warmRow(ROWS[id], ctx));
+
 /**
  * Cold start on Home: fetch Home's data with the stored credentials while jellyfin-web is still loading, and warm the
  * first hero slide's images, so Tide's Home is complete the moment its page exists.
  */
 export function prefetchHome(session: Session): void {
-  void homeData(session).then(([home]) => {
-    const first = home?.hero[0];
+  void homeData(session).then(([home, genres, recent]) => {
+    if (home) warmFirstRows(rowContext(session.userId, home.prefs, home.config.newDays, genres, recent, home.hero));
+    // The slide that shows first, not the server's first: rotateHero changes the order every day.
+    const first = home?.hero.length ? rotateHero(home.hero, session.userId)[0] : undefined;
     if (!first) return;
     new Image().src = backgroundUrl(first);
     if (first.hasLogo) new Image().src = imageUrl(first.id, 'Logo', 800, first.imageTags?.Logo);
@@ -192,11 +205,7 @@ export async function mountHome(host: HTMLElement, cfg: ClientConfig): Promise<(
       } else {
         root.append(h('div', { class: 'tide-hero-spacer' }));
       }
-      const heroIds = new Set(heroItems.map((it) => it.id));
-      const ctx: RowContext = {
-        userId, prefs: p, newDays: cfg.newDays, genres, becauseOf: recent,
-        picked: pickGenres(p, genres, dailyRng(userId, 'home-genres')), heroIds,
-      };
+      const ctx = rowContext(userId, p, cfg.newDays, genres, recent, heroItems);
       for (const id of visibleRows(p)) {
         const row = renderRow(ROWS[id], ctx);
         rowDisposers.push(row.dispose);

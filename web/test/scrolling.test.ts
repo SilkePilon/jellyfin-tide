@@ -34,3 +34,13 @@ test('layout-driven scroll (no recent input, e.g. a row re-snapping on hover) is
   expect(document.documentElement.classList.contains('tide-is-scrolling')).toBe(false);
   stop();
 });
+
+test('touch-only device: nothing to suppress, so no class (and no restyle) on swipes', () => {
+  (window as any).matchMedia = (q: string) => ({ matches: q === '(any-hover: none)' });
+  const stop = initScrollingState(() => 0);
+  document.dispatchEvent(new Event('touchstart'));
+  document.dispatchEvent(new Event('scroll'));
+  expect(document.documentElement.classList.contains('tide-is-scrolling')).toBe(false);
+  stop();
+  delete (window as any).matchMedia;
+});

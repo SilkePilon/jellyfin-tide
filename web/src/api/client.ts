@@ -100,7 +100,7 @@ function qs(query?: Query): string {
 }
 
 export async function api<T>(path: string, opts: { method?: string; query?: Query; body?: unknown; timeoutMs?: number; session?: Session | null; signal?: AbortSignal } = {}): Promise<T> {
-  const s = opts.session ?? getSession();
+  const s = opts.session ?? anySession();
   if (!s) throw new Error('No Jellyfin session');
   const ctrl = new AbortController();
   if (opts.signal) {

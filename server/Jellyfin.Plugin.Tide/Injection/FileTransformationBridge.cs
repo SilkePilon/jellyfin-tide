@@ -55,5 +55,5 @@ public static class FileTransformationBridge
     }
 
     public static string Transform(PatchPayload payload) =>
-        IndexPatcher.Patch(payload.Contents ?? string.Empty, Plugin.Instance?.Version.ToString(3) ?? "0");
+        IndexPatcher.Patch(payload.Contents ?? string.Empty, WebAssets.Version);
 }

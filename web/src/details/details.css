@@ -83,6 +83,20 @@ body.tide .tide-pop-item[aria-current="true"] .tide-ep-mbar { background: #d1d1d
 body.tide .tide-pop-item[aria-current="true"] .tide-ep-mbar i { background: #000; }
 body.tide .tide-ep-mdone { font-size: 20px; }
 
+/* Last tile of a season's row: on to the next season. */
+body.tide .tide-ep-more { box-sizing: border-box; aspect-ratio: 16/9; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; padding: 20px; border: 0; border-radius: 18px; background: var(--tide-s1); color: var(--tide-tx); font-family: var(--tide-font); text-align: left; cursor: pointer; transition: background-color var(--tide-dur-fast, 140ms) ease, box-shadow var(--tide-dur-fast, 140ms) ease; }
+body.tide .tide-ep-more:is(:hover, :focus-visible) { background: var(--tide-s3); outline: none; }
+body.tide .tide-ep-more:focus-visible { box-shadow: 0 0 0 2.5px #fff; }
+body.tide .tide-ep-more-k { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #a1a1a6; }
+body.tide .tide-ep-more-c { font-size: 14px; color: #a1a1a6; }
+body.tide .tide-ep-more-n { display: inline-flex; align-items: center; gap: 4px; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+@media (max-width: 699px) {
+  /* Next-up strip: a smaller still leaves room for the episode name. */
+  body.tide .tide-nu { gap: 12px; padding-right: 12px; }
+  body.tide .tide-nu-th { flex-basis: 112px; }
+  body.tide .tide-nu-k { font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
+}
+
 /* Cast (K4) */
 body.tide .tide-cast-all { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; color: #a1a1a6; font: 600 14px var(--tide-font); cursor: pointer; }
 body.tide .tide-cast-all:hover { color: #fff; }

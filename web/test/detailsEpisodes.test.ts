@@ -54,3 +54,16 @@ test('current option tags that episode and drops synopsis when asked', () => {
   expect(r.el.querySelector('.tide-wide-syn')).toBeNull();
   r.dispose();
 });
+
+test('the row ends with a tile for the next season, which opens it; the last season has none', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ Items: eps(2, 0) })));
+  const r = renderEpisodes('ser', [season(1, 0), season(2, 10)], 0, null, eps(1, 10));
+  document.body.append(r.el);
+  const more = r.el.querySelector<HTMLButtonElement>('.tide-row-track > .tide-ep-more:last-child')!;
+  expect(more.textContent).toContain('Season 2');
+  expect(more.textContent).toContain('10 episodes');
+  more.click();
+  await vi.waitFor(() => expect(r.el.querySelector('.tide-ep-more')).toBeNull());
+  expect(r.el.querySelector('.tide-ep-dd')?.textContent).toContain('Season 2');
+  r.dispose();
+});

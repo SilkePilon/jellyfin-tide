@@ -47,6 +47,8 @@ export interface Takeover {
   /** Identity of what is shown (home: constant; details: item id). A change remounts even on the same host. */
   key(loc: Location): string;
   findHost(): HTMLElement | null;
+  /** Start loading what mount() needs: jellyfin-web can take a few hundred ms to create the host. */
+  warm?(loc: Location): void;
   /** Resolve an unmount function, or null to decline (leave stock) for this host + key. */
   mount(host: HTMLElement, cfg: ClientConfig, loc: Location): Promise<(() => void) | null>;
 }
@@ -153,6 +155,7 @@ export function initTakeover(t: Takeover, cfg: ClientConfig): () => void {
       // The host usually appears a few frames after the route change: look every frame (a cheap querySelector)
       // rather than sleeping 250 ms between looks, which delayed every details page by up to a quarter second.
       let host = t.findHost();
+      if (!host) t.warm?.(location);
       const until = Date.now() + HOST_WAIT_MS;
       while (!host && Date.now() < until && active() && !disposed) {
         await new Promise<void>((r) => nextFrame(r));

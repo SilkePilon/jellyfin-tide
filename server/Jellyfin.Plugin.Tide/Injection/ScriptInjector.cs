@@ -27,7 +27,7 @@ public sealed class ScriptInjector : IHostedService
         try
         {
             var html = File.ReadAllText(index);
-            var patched = IndexPatcher.Patch(html, Plugin.Instance?.Version.ToString(3) ?? "0");
+            var patched = IndexPatcher.Patch(html, WebAssets.Version);
             if (patched != html)
             {
                 WriteAtomic(index, patched);

@@ -6,12 +6,15 @@
  * Only scrolls the user caused count (wheel / touch / keys / pointer, incl. our eased glides that follow them).
  * Layout-driven scrolls (a row re-snapping because a hovered card grew) must not: that would drop the hover,
  * shrink the card, re-snap again and loop (seen as a flickering card at the row edge).
+ * Touch-only devices have no hover to suppress, and switching the class restyles every visible card at the start and
+ * end of each swipe: there it does nothing.
  */
 export const SCROLL_IDLE_MS = 140;
 /** A scroll counts as user-driven when it happens this soon after input (covers the 650 ms chevron glide). */
 export const INPUT_WINDOW_MS = 900;
 
 export function initScrollingState(now: () => number = () => performance.now()): () => void {
+  if (typeof matchMedia === 'function' && matchMedia('(any-hover: none)').matches) return () => {};
   const root = document.documentElement;
   let t: ReturnType<typeof setTimeout> | undefined;
   let lastInput = -Infinity;

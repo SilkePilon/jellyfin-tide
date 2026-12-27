@@ -170,3 +170,50 @@ test('shelf opens the current season with NOW PLAYING and no synopsis', async ()
   sh.close();
   expect(changes).toEqual([true, false]);
 });
+
+test('shelf open: arrows walk the episodes from the one playing and never seek; Escape closes', async () => {
+  const host = stockOsd();
+  const un = await mountPlayer(host, cfg as any);
+  await vi.waitFor(() => expect(document.querySelectorAll('.tide-pshelf .tide-card').length).toBe(2));
+  const seeked = vi.fn();
+  host.querySelector('.osdPositionSlider')!.addEventListener('change', seeked);
+  const press = (key: string) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  press('ArrowRight');
+  expect(seeked).toHaveBeenCalledTimes(1); // closed: seeks as always
+  press('e');
+  press('ArrowRight');
+  expect((document.activeElement as HTMLElement).dataset.id).toBe('e1');
+  press('ArrowRight');
+  expect((document.activeElement as HTMLElement).dataset.id).toBe('e2');
+  press('ArrowRight'); // the end: stays
+  expect((document.activeElement as HTMLElement).dataset.id).toBe('e2');
+  expect(seeked).toHaveBeenCalledTimes(1);
+  press('Escape');
+  expect(document.querySelector('.tide-pshelf.open')).toBeNull();
+  un();
+});
+
+test('wheel over the shelf heading moves the episode row too', async () => {
+  const un = await mountPlayer(stockOsd(), cfg as any);
+  await vi.waitFor(() => expect(document.querySelector('.tide-pshelf .tide-dsec-h')).not.toBeNull());
+  const e = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+  document.querySelector('.tide-pshelf .tide-dsec-h')!.dispatchEvent(e);
+  expect(e.defaultPrevented).toBe(true);
+  expect(document.querySelector('.tide-pshelf .tide-row-track')!.classList.contains('tide-wheeling')).toBe(true);
+  un();
+});
+
+test('shelf: Enter on a button inside a card presses that button, not the episode', async () => {
+  const un = await mountPlayer(stockOsd(), cfg as any);
+  await vi.waitFor(() => expect(document.querySelectorAll('.tide-pshelf .tide-card').length).toBe(2));
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
+  const card = document.querySelector<HTMLElement>('.tide-pshelf .tide-card')!;
+  const fav = card.querySelector<HTMLElement>('.tide-fav-toggle')!;
+  const onCard = vi.fn(); const onFav = vi.fn((e: Event) => e.stopImmediatePropagation());
+  card.addEventListener('click', onCard); fav.addEventListener('click', onFav, true);
+  fav.tabIndex = 0; fav.focus();
+  fav.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  expect(onFav).toHaveBeenCalledTimes(1);
+  expect(onCard).not.toHaveBeenCalled();
+  un();
+});

@@ -49,6 +49,12 @@ export function sources(...c: [Maybe, string, string, number][]): string[] {
   return [...new Set(out)];
 }
 
+/** The full-bleed backdrop behind an item's details page (an episode without its own uses the series'). */
+export function pageBackdrops(item: JfItem): string[] {
+  const w = heroWidth();
+  return sources([backdropOf(item, w), item.Type === 'Episode' ? item.SeriesId ?? item.Id : item.Id, 'Backdrop/0', w]);
+}
+
 /**
  * Point `img` at the first source; on error try the next; when all failed call `onNone`. Returns false (and never
  * calls `onNone`) when there is nothing to try: leave `img` out of the DOM.

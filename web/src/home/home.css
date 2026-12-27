@@ -48,13 +48,17 @@ body.tide .tide-row-chev .tide-ms { font-size: 28px; transition: transform var(-
   body.tide .tide-row-chev-prev:hover .tide-ms { transform: translateX(-2px); }
   body.tide .tide-row-scroller .tide-row-chev:active { transform: translate(0, -50%) scale(.92); transition-duration: .1s; }
 }
-body.tide .tide-row-track.tide-gliding { scroll-snap-type: none; }
+/* Scripted scrolling (chevrons, keys, the wheel over the player's episode shelf): snap would pull each step back. */
+body.tide .tide-row-track:is(.tide-gliding, .tide-wheeling) { scroll-snap-type: none; }
 @media (prefers-reduced-motion: reduce) {
   body.tide .tide-row-chev, body.tide .tide-row-scroller .tide-row-chev:is(:hover, :active) { transform: translate(0, -50%) !important; }
   body.tide .tide-row-chev .tide-ms { transform: none !important; }
 }
 body.tide .tide-row-skeleton { flex: 0 0 var(--tide-cw); aspect-ratio: 16/9; border-radius: 18px; background: var(--tide-s1); }
 body.tide .tide-row-skeleton-poster { flex: 0 0 var(--tide-pw); aspect-ratio: 2/3; border-radius: 16px; }
+body.tide .tide-row-skeleton { animation: tide-sk 1.6s ease-in-out infinite alternate; }
+@keyframes tide-sk { from { opacity: 1; } to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { body.tide .tide-row-skeleton { animation: none; } }
 body.tide .tide-row-error { color: var(--tide-mu); font-size: 14px; padding: 20px 0; }
 body.tide .tide-row-error button { background: none; border: 0; color: #fff; font-weight: 600; cursor: pointer; text-decoration: underline; }
 body.tide .tide-edit-home { display: flex; justify-content: center; margin-top: 48px; }

@@ -3,6 +3,17 @@ import { animator, cardSpans, PAGE_MS, pageTarget, revealTarget } from '../ui/sc
 
 const DRAG_THRESHOLD = 6;
 
+/** Focus a card of a row and glide the row just far enough to show it whole. */
+export function focusCard(card: HTMLElement): void {
+  card.focus({ preventScroll: true });
+  const track = card.parentElement;
+  if (!track) return;
+  const a = animator(track, 'x');
+  const { spans, view, max } = cardSpans(track);
+  const span = spans[[...track.children].indexOf(card)];
+  if (span) a.to(revealTarget(a.target() ?? track.scrollLeft, view, span, max), PAGE_MS);
+}
+
 export interface Scroller { el: HTMLElement; track: HTMLElement; sync(): void; dispose(): void }
 
 /**
@@ -29,7 +40,8 @@ export function createScroller(trackClass: string): Scroller {
   const sync = () => {
     const max = track.scrollWidth - track.clientWidth;
     const p = track.scrollLeft > 2;
-    const n = track.scrollLeft < max - 2;
+    // Loading placeholders fill the row edge to edge, but there is nothing to page to yet.
+    const n = track.scrollLeft < max - 2 && !track.firstElementChild?.classList.contains('tide-row-skeleton');
     if (p !== prevCan) { prevCan = p; el.classList.toggle('can-prev', p); }
     if (n !== nextCan) { nextCan = n; el.classList.toggle('can-next', n); }
   };
@@ -90,11 +102,7 @@ export function createScroller(trackClass: string): Scroller {
     const target = cards[i + (e.key === 'ArrowRight' ? 1 : -1)];
     if (!target) return;
     e.preventDefault();
-    target.focus({ preventScroll: true });
-    const a = animator(track, 'x');
-    const { spans, view, max } = cardSpans(track);
-    const span = spans[i + (e.key === 'ArrowRight' ? 1 : -1)];
-    if (span) a.to(revealTarget(a.target() ?? track.scrollLeft, view, span, max), PAGE_MS);
+    focusCard(target);
   });
 
   return { el, track, sync, dispose: () => { if (syncFrame) cancelAnimationFrame(syncFrame); ro?.disconnect(); } };

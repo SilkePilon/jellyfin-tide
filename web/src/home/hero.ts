@@ -76,9 +76,9 @@ export function phoneMeta(item: HeroItem, chip: string | null): HTMLElement {
   return h('div', { class: 'tide-hero-meta-ph' }, ...parts);
 }
 
-/** Phone uses the Thumb image (a wider-subject crop) when the server says the item has one; otherwise the Backdrop. */
+/** The Backdrop. A Thumb has the title printed on it, which showed twice behind the hero's own logo: only without a Backdrop. */
 export function backgroundUrl(item: Pick<HeroItem, 'id' | 'hasThumb' | 'imageTags'>, phone = isPhone()): string {
-  return phone && item.hasThumb
+  return phone && item.hasThumb && !item.imageTags?.Backdrop
     ? imageUrl(item.id, 'Thumb', Math.min(1280, heroWidth()), item.imageTags?.Thumb)
     : imageUrl(item.id, 'Backdrop/0', heroWidth(), item.imageTags?.Backdrop);
 }

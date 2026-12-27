@@ -205,6 +205,8 @@ test('phone uses Thumb only when the item has one; desktop always Backdrop; no i
   try {
     expect(backgroundUrl({ id: 'h1', hasThumb: true }, true)).toContain('/Items/h1/Images/Thumb');
     expect(backgroundUrl({ id: 'h1', hasThumb: false }, true)).toContain('/Items/h1/Images/Backdrop/0');
+    // A Thumb has the title printed on it (it showed twice, behind the logo): the Backdrop wins when there is one.
+    expect(backgroundUrl({ id: 'h1', hasThumb: true, imageTags: { Backdrop: 'b', Thumb: 't' } }, true)).toContain('/Items/h1/Images/Backdrop/0');
     expect(backgroundUrl({ id: 'h1', hasThumb: true }, false)).toContain('/Items/h1/Images/Backdrop/0');
     const bgOf = (el: HTMLElement) => el.querySelector<HTMLElement>('.tide-hero-bg')!.style.backgroundImage;
     (window as any).matchMedia = (q: string) => ({ matches: q.includes('max-width: 699px'), media: q, addEventListener() {}, removeEventListener() {} });

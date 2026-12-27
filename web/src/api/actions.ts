@@ -77,16 +77,18 @@ function showRemoteIfCasting(): void {
   if (isCasting()) showRemote();
 }
 
-export async function setWatched(id: string, on: boolean): Promise<void> {
+/** Cached data is dropped before and after: anything fetched while the change is on its way may still hold the old state. */
+async function change(path: string, on: boolean): Promise<void> {
   invalidate();
-  const s = getSession();
-  await api(`/UserPlayedItems/${id}`, { method: on ? 'POST' : 'DELETE', query: { userId: s?.userId } });
+  try { await api(path, { method: on ? 'POST' : 'DELETE', query: { userId: getSession()?.userId } }); } finally { invalidate(); }
+}
+
+export async function setWatched(id: string, on: boolean): Promise<void> {
+  await change(`/UserPlayedItems/${id}`, on);
 }
 
 export async function setFavourite(id: string, on: boolean): Promise<void> {
-  invalidate();
-  const s = getSession();
-  await api(`/UserFavoriteItems/${id}`, { method: on ? 'POST' : 'DELETE', query: { userId: s?.userId } });
+  await change(`/UserFavoriteItems/${id}`, on);
 }
 /** Shuffle-play a series / collection on the current player (same paths as play()). */
 export async function playShuffle(id: string): Promise<void> {
@@ -108,4 +110,5 @@ export async function playShuffle(id: string): Promise<void> {
 
 export async function refreshItem(id: string): Promise<void> {
   await api(`/Items/${id}/Refresh`, { method: 'POST', query: { Recursive: true, MetadataRefreshMode: 'Default', ImageRefreshMode: 'Default' } });
+  invalidate();
 }

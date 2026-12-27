@@ -23,8 +23,7 @@ import { createSettingsMenu } from './settingsMenu';
 import { createSubtitlesMenu, type SubSize } from './subtitlesMenu';
 import { loadSegments, type Segments } from './segments';
 import type { TrickplayInfo } from './format';
-import { animator } from '../ui/scrollAnim';
-import { isMouseNotch, wheelPixels, WHEEL_MS } from '../theme/smoothScroll';
+import { wheelRow } from '../ui/wheelRow';
 import type { ClientConfig, JfItem } from '../types';
 
 const loading = createLoading();
@@ -106,8 +105,9 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
   const ripR = h('div', { class: 'tide-rip r' }, icon('fast_forward'), h('span', {}, '+10 s'));
   root.append(controls.el, paused.el, endCard.el, buffering.el, ripL, ripR, shelf.el, settings.el, subs.el);
 
-  const autoplay = await (jfApiClient() as unknown as { getCurrentUser?(): Promise<{ Configuration?: { EnableNextEpisodeAutoPlay?: boolean } }> } | null)
-    ?.getCurrentUser?.().then((u) => u?.Configuration?.EnableNextEpisodeAutoPlay !== false).catch(() => true) ?? true;
+  let autoplay = true;
+  const autoplayKnown = (jfApiClient() as unknown as { getCurrentUser?(): Promise<{ Configuration?: { EnableNextEpisodeAutoPlay?: boolean } }> } | null)
+    ?.getCurrentUser?.().then((u) => { autoplay = u?.Configuration?.EnableNextEpisodeAutoPlay !== false; }).catch(() => {});
 
   const menusData = () => {
     if (!np) return;
@@ -119,19 +119,21 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
 
   const onItem = async (n: NowPlaying) => {
     const it = n.item;
-    const full = await getItem(it.Id).catch(() => it);
+    const isEp = it.Type === 'Episode';
+    const epsP = isEp && it.SeriesId && it.SeasonId ? getEpisodes(it.SeriesId, it.SeasonId).catch(() => [] as JfItem[]) : null;
+    const [full] = await Promise.all([getItem(it.Id).catch(() => it), autoplayKnown]);
+    if (np?.item.Id !== it.Id) return; // the next item started meanwhile
     fullItem = full;
     const runtime = (it.RunTimeTicks ?? full.RunTimeTicks ?? 0) / 1e7;
     bridge.setDuration(runtime);
-    const isEp = it.Type === 'Episode';
     const sid = isEp ? (it.SeriesId ?? it.Id) : it.Id;
     const line = isEp ? `S${it.ParentIndexNumber ?? 0} · E${it.IndexNumber ?? 0} · ${it.Name}` : it.Name;
     const src = (full as { MediaSources?: { Id: string; MediaStreams?: { Type: string; Height?: number }[] }[] }).MediaSources?.[0];
     const tp = (full as { Trickplay?: Record<string, Record<string, TrickplayInfo>> }).Trickplay?.[src?.Id ?? ''];
     const tpInfo = tp ? Object.values(tp)[0] : undefined;
     next = null;
-    if (isEp && it.SeriesId && it.SeasonId) {
-      const eps = await getEpisodes(it.SeriesId, it.SeasonId).catch(() => [] as JfItem[]);
+    if (epsP && it.SeriesId) {
+      const eps = await epsP;
       next = eps[eps.findIndex((e) => e.Id === it.Id) + 1] ?? null;
       void shelf.setEpisode(it.SeriesId, it.Id);
     }
@@ -172,7 +174,7 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     lastT = t;
     controls.update(s);
     paused.arm(s.paused, shelf.isOpen() || settings.isOpen() || subs.isOpen() || endCard.isShowing());
-    endCard.update(s.position, segments.credits, !s.paused, dt);
+    endCard.update(s.position, segments.credits, !s.paused && !shelf.isOpen(), dt); // no countdown while choosing an episode
     if (loading.isOn()) {
       if (!s.paused && s.position > 0) loading.hide();
       else loading.update(2, loadingPercent(2, null, s.buffered), loadingSteps(np?.transcode ?? null, null));
@@ -203,21 +205,23 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     bridge.togglePlay();
   });
   // Stock 12.4 turns every wheel event into volume (videoosd listens on `document`). Over Tide's panels the wheel
-  // scrolls instead: stop it at our root (native list scrolling still happens), and page the episode row sideways.
+  // scrolls instead: stop it at our root (native list scrolling still happens). Anywhere on the shelf, its heading and
+  // the gaps between cards included, a vertical wheel moves the episode row.
   const onWheel = (e: WheelEvent) => {
     const t = e.target as Element;
     if (!t.closest?.('.tide-pshelf, .tide-pmenu, .tide-pop')) return;
     e.stopPropagation();
-    const track = t.closest<HTMLElement>('.tide-row-track');
-    if (!track || t.closest('.tide-pop') || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    const a = animator(track, 'x');
-    const px = wheelPixels(e, track, 'x');
-    if (isMouseNotch(e)) a.to((a.target() ?? track.scrollLeft) + px, WHEEL_MS);
-    else a.jump(track.scrollLeft + px);
+    if (t.closest('.tide-pop')) return;
+    const track = t.closest('.tide-pshelf')?.querySelector<HTMLElement>('.tide-row-track');
+    if (track) wheelRow(e, track);
   };
   root.addEventListener('wheel', onWheel, { passive: false });
   const onEsc = (e: KeyboardEvent) => {
+    if (shelf.isOpen() && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as Element | null)?.closest?.('.tide-pop, .tide-ep-dd') && shelf.key(e.key)) {
+      controls.wake();
+      e.preventDefault(); e.stopImmediatePropagation();
+      return;
+    }
     if (e.key !== 'Escape') return;
     if (settings.isOpen()) { if (!settings.back()) settings.close(); }
     else if (subs.isOpen()) subs.close();
@@ -225,12 +229,13 @@ export async function mountPlayer(host: HTMLElement, cfg: ClientConfig): Promise
     else return;
     e.preventDefault(); e.stopPropagation();
   };
-  document.addEventListener('keydown', onEsc, true);
+  // On window, so it runs before the controls' own document listener (where ←/→ seek).
+  window.addEventListener('keydown', onEsc, true);
 
   return () => {
     stopPoll(); stopState(); stopTouch();
     v?.removeEventListener('waiting', onWait); v?.removeEventListener('stalled', onWait); v?.removeEventListener('playing', onPlaying);
-    document.removeEventListener('keydown', onEsc, true);
+    window.removeEventListener('keydown', onEsc, true);
     controls.dispose(); shelf.dispose(); paused.dispose(); endCard.dispose();
     loading.hide();
     root.remove();
