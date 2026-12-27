@@ -119,3 +119,17 @@ test('arrow keys move between profiles', () => {
   first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   expect(document.activeElement).toBe(s.el.querySelector('[data-user="u2"]'));
 });
+
+test('opening "Other user" focuses the name, but never pulls focus back from a field already in use', async () => {
+  const { s } = make();
+  (s.el.querySelector('[data-lg="other"]') as HTMLElement).click();
+  await new Promise((r) => setTimeout(r, 80));
+  expect(document.activeElement).toBe(s.el.querySelector('input[name="username"]'));
+  document.body.innerHTML = '';
+  const { s: t } = make();
+  (t.el.querySelector('[data-lg="other"]') as HTMLElement).click();
+  const pw = t.el.querySelector<HTMLInputElement>('input[name="password"]')!;
+  pw.focus(); // a password manager or a quick Tab: what is typed next must not land in the readable name field
+  await new Promise((r) => setTimeout(r, 80));
+  expect(document.activeElement).toBe(pw);
+});

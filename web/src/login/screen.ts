@@ -76,7 +76,8 @@ export function credentialsForm(o: CredentialsOpts): HTMLFormElement {
       pw.select();
     });
   });
-  setTimeout(() => (name ?? pw).focus(), 60);
+  // Unless a field is in use by then (a password manager, a quick Tab): the rest of a password would land in the name.
+  setTimeout(() => { if (!form.contains(document.activeElement)) (name ?? pw).focus(); }, 60);
   return form;
 }
 
