@@ -14,7 +14,13 @@ export const SKIP_LABEL: Record<SkipKind, string> = {
 export const skipAt = (segs: Segments, position: number): Skip | null =>
   segs.skips.find((k) => position >= k.start && position < k.end) ?? null;
 
-/** Segments from any provider (Intro Skipper or another plugin); credits fall back to the setting without an Outro. */
+/** Credits start in the last quarter of an episode. Providers sometimes misdetect an Outro mid-episode. */
+const CREDITS_FROM = 0.75;
+
+/**
+ * Segments from any provider (Intro Skipper or another plugin); credits fall back to the setting without a plausible Outro.
+ * The end card plays the next episode 10 s after `credits`, so an Outro too early to be the credits is ignored, and of several the last counts.
+ */
 export async function loadSegments(itemId: string, duration: number, cfg: Pick<ClientConfig, 'creditsFallbackSeconds'>): Promise<Segments> {
   const fallback = duration > 0 ? Math.max(0, duration - (cfg.creditsFallbackSeconds ?? 35)) : null;
   try {
@@ -27,8 +33,11 @@ export async function loadSegments(itemId: string, duration: number, cfg: Pick<C
         return kind && x.EndTicks > x.StartTicks ? [{ kind, start: s(x.StartTicks), end: s(x.EndTicks) }] : [];
       })
       .sort((a, b) => a.start - b.start);
-    const outro = items.find((x) => x.Type === 'Outro');
-    return { skips, credits: outro ? s(outro.StartTicks) : fallback };
+    const outros = items
+      .filter((x) => x.Type === 'Outro')
+      .map((x) => s(x.StartTicks))
+      .filter((start) => start >= duration * CREDITS_FROM && start < duration);
+    return { skips, credits: outros.length ? Math.max(...outros) : fallback };
   } catch {
     return { skips: [], credits: fallback };
   }

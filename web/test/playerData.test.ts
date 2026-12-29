@@ -65,3 +65,19 @@ test('segments: every skippable media segment, any provider; Outro sets the cred
   vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('x'));
   expect(await loadSegments('e1', 100, {})).toEqual({ skips: [], credits: 65 });
 });
+
+test('segments: an Outro in the middle of the episode is not the credits', async () => {
+  const load = (duration: number, ...outros: [number, number][]) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ Items: outros.map(([a, b]) => ({ Type: 'Outro', StartTicks: a * 1e7, EndTicks: b * 1e7 })) })));
+    return loadSegments('e1', duration, { creditsFallbackSeconds: 35 }).then((r) => r.credits);
+  };
+  expect(await load(2520, [1200, 1230])).toBe(2485); // misdetected before the half: the fallback, not 1200
+  expect(await load(2520, [1200, 2520])).toBe(2485); // the same when it claims to run to the end
+  expect(await load(2520, [1700, 1730])).toBe(2485); // past the half is still far too early
+  expect(await load(2520, [1200, 1230], [2470, 2520])).toBe(2470); // the real one wins, in any order
+  expect(await load(2520, [2470, 2520], [1200, 1230])).toBe(2470);
+  expect(await load(1440, [1290, 1380])).toBe(1290); // credits followed by a preview
+  expect(await load(3000, [2520, 3000])).toBe(2520); // long credits
+  expect(await load(2520, [2600, 2650])).toBe(2485); // past the end: would never show
+  expect(await load(0, [1200, 1230])).toBeNull(); // runtime unknown: cannot tell, so never skip ahead
+});
