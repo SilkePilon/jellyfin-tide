@@ -19,7 +19,7 @@ import { homeData, prefetchHome } from './home/home';
 import { initLiveData } from './api/live';
 import { initWarmOnHover } from './details/warm';
 
-export const TIDE_VERSION = '0.8.5';
+export const TIDE_VERSION = '0.8.6';
 
 export type Feature = (cfg: ClientConfig) => void;
 const features: Feature[] = [];
