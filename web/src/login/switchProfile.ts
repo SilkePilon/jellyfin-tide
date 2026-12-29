@@ -104,6 +104,7 @@ function injectItem(): void {
   if (!first) return;
   const item = document.createElement('li');
   item.className = `${first.className} ${SWITCH_ITEM}`;
+  item.classList.remove('Mui-focusVisible', 'Mui-selected'); // the first row's state, not its look (it has focus when opened by keyboard)
   item.setAttribute('role', 'menuitem');
   item.tabIndex = -1;
   item.append(

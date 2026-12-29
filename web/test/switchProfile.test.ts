@@ -28,11 +28,13 @@ test('verifyPassword uses its own device id and ends that session; 401 = wrong',
 
 test('injects "Switch profile" after the first user-menu item, once', async () => {
   stop = initSwitchProfile(cfg);
-  document.body.insertAdjacentHTML('beforeend', `<div id="app-user-menu"><ul role="menu"><a role="menuitem" class="MuiMenuItem-root x">Profile</a><a role="menuitem" class="MuiMenuItem-root x">Settings</a></ul></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div id="app-user-menu"><ul role="menu"><a role="menuitem" class="MuiMenuItem-root x Mui-focusVisible">Profile</a><a role="menuitem" class="MuiMenuItem-root x">Settings</a></ul></div>`);
   await flush();
   const items = [...document.querySelectorAll('#app-user-menu [role="menuitem"]')];
   expect(items[1]!.classList.contains(SWITCH_ITEM)).toBe(true);
   expect(items[1]!.textContent).toContain('Switch profile');
+  expect(items[1]!.className).toContain('MuiMenuItem-root x');
+  expect(items[1]!.classList.contains('Mui-focusVisible')).toBe(false); // looks like the first row, without its focus
   document.querySelector('#app-user-menu ul')!.append(document.createElement('li'));
   await flush();
   expect(document.querySelectorAll(`.${SWITCH_ITEM}`)).toHaveLength(1);

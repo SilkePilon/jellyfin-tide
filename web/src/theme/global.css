@@ -64,6 +64,33 @@ body.tide-theme .MuiDivider-root {
   border-color: var(--tide-border-subtle) !important;
   margin: 4px 6px !important;
 }
+/* Top bar menus (avatar, Cast, SyncPlay): the same surface, rows and icons as the player's menus (.tide-pmenu / .tide-pm-opt in player.css).
+   MUI's own Typography and icon classes sit inside each row, so size and weight are passed down to them. */
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiMenu-paper { min-width: 220px; padding: 0; border: 0; }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiMenu-list { padding: 5px; gap: 0; }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiMenuItem-root {
+  gap: 9px; min-height: 0; padding: 7px 10px !important;
+  color: #f5f5f7; font: 600 13.5px var(--tide-font); letter-spacing: 0;
+}
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiMenuItem-root:focus-visible { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiListItemIcon-root { flex: 0 0 20px; min-width: 0; width: 20px; margin: 0; color: #d1d1d6; }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiListItemIcon-root :is(.tide-ms, .material-icons, svg:not(.tide-icon-hidden)) {
+  width: 20px; height: 20px; font-size: 19px; line-height: 20px; color: inherit;
+}
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiListItemText-root { margin: 0; }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiListItemText-root .MuiTypography-root { font: inherit; letter-spacing: inherit; }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiDivider-root { margin: 5px 10px !important; }
+/* Rows without an icon line up with the others; a second line and headers use the player's grey. */
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiListItemText-inset { padding-left: 29px; }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiListItemText-root .MuiListItemText-secondary { margin-top: 1px; color: #8e8e93; font-size: 11.5px; font-weight: 500; }
+body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiListSubheader-root { margin: 0; padding: 5px 10px 4px; background: var(--tide-surface-floating); color: #8e8e93; font: 600 12px var(--tide-font); }
+/* SyncPlay groups: name, who is in it, and a join / leave button. */
+body.tide-theme #app-sync-play-menu .MuiListItem-root, body.tide-theme #app-sync-play-menu .MuiListSubheader-root { padding: 7px 10px; color: #f5f5f7; font: 600 13.5px var(--tide-font); }
+body.tide-theme #app-sync-play-menu .MuiAvatar-root { width: 26px; height: 26px; border-color: var(--tide-surface-floating); font-size: 12px; }
+body.tide-theme #app-sync-play-menu .MuiIconButton-root { width: 32px; height: 32px; padding: 0; background: var(--tide-s3); color: #f5f5f7; }
+body.tide-theme #app-sync-play-menu .MuiIconButton-root:hover { background: var(--tide-s4); }
+body.tide-theme #app-sync-play-menu .MuiIconButton-root :is(.tide-ms, svg:not(.tide-icon-hidden)) { width: 19px; height: 19px; font-size: 19px; line-height: 19px; }
+@media (pointer: coarse) { body.tide-theme :is(#app-user-menu, #app-remote-play-menu, #app-remote-play-active-menu, #app-sync-play-menu) .MuiMenuItem-root { min-height: 42px; } }
 body.tide-theme .MuiTooltip-tooltip {
   background: var(--tide-s3) !important;
   color: #fff !important;
